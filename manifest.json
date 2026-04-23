@@ -1,0 +1,15 @@
+{
+  "name": "Mama's Journal",
+  "short_name": "Mama",
+  "description": "Twin pregnancy symptom tracker & OB report generator",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FDF8F3",
+  "theme_color": "#E8D5C0",
+  "categories": ["health", "medical"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

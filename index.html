@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Mama's Journal" />
+  <meta name="theme-color" content="#E8D5C0" />
+  <meta name="description" content="Twin pregnancy symptom tracker & OB report generator" />
+  <title>Mama's Journal</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --cream: #FDF8F3;
+      --parchment: #F2E4D6;
+      --border: #EDD8C4;
+      --muted: #9A8878;
+      --dark: #3A2A1A;
+      --sage: #7BA05B;
+      --gold: #C8A44A;
+      --terra: #C8765A;
+      --sky: #5A8FA3;
+      --plum: #9B8BB4;
+    }
+    html, body { height: 100%; background: var(--cream); }
+    body { font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+    #root { height: 100%; }
+    input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 4px; background: var(--border); outline: none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--terra); cursor: pointer; box-shadow: 0 2px 8px rgba(200,118,90,0.35); }
+    input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--terra); cursor: pointer; border: none; }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    /* Cards */
+    .card { background: #fff; border-radius: 16px; border: 1.5px solid var(--border); padding: 16px 18px; }
+    .card-tap { transition: transform 0.15s, box-shadow 0.15s; cursor: pointer; }
+    .card-tap:active { transform: scale(0.97); box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(50,35,20,0.4); z-index: 200; display: flex; align-items: flex-end; animation: fadeIn 0.18s ease; }
+    .modal-sheet { width: 100%; background: var(--cream); border-radius: 24px 24px 0 0; padding: 28px 22px 44px; animation: slideUp 0.24s cubic-bezier(0.22,1,0.36,1); max-height: 90vh; overflow-y: auto; }
+    @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes slideUp { from { transform: translateY(60px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+
+    /* Pulse flash */
+    @keyframes pulseGreen { 0%,100% { box-shadow: none } 50% { box-shadow: 0 0 0 6px rgba(123,160,91,0.25) } }
+    .flash-pulse { animation: pulseGreen 0.9s ease; }
+
+    /* Tip rows */
+    .tip-row { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #F5F0EB; font-size: 13.5px; line-height: 1.55; color: #5A4A3A; }
+    .tip-row:last-child { border-bottom: none; }
+
+    /* Severity buttons */
+    .sev { flex: 1; padding: 11px 8px; border: 2px solid; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 13.5px; cursor: pointer; transition: all 0.15s; background: transparent; }
+    .sev:active { transform: scale(0.95); }
+
+    /* Tabs */
+    .tab { flex: 1; padding: 11px 4px; font-family: 'DM Sans', sans-serif; font-size: 10.5px; font-weight: 500; border: none; background: transparent; cursor: pointer; letter-spacing: 0.03em; transition: color 0.15s; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+
+    /* Note input */
+    .note-input { width: 100%; background: #F5F0EB; border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--dark); resize: none; outline: none; transition: border-color 0.15s; }
+    .note-input:focus { border-color: var(--gold); }
+
+    /* Primary button */
+    .btn-primary { width: 100%; padding: 15px; border: none; border-radius: 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; transition: opacity 0.15s, transform 0.12s; }
+    .btn-primary:not(:disabled):active { opacity: 0.85; transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.35; cursor: default; }
+
+    /* Report text */
+    .report-pre { font-family: 'DM Mono', 'Courier New', monospace; font-size: 12px; line-height: 1.7; color: var(--dark); white-space: pre-wrap; word-break: break-word; background: #F9F4EF; border-radius: 12px; padding: 16px; border: 1.5px solid var(--border); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* Install toast */
+    .install-toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: var(--dark); color: white; padding: 10px 18px; border-radius: 20px; font-size: 13px; font-family: 'DM Sans', sans-serif; z-index: 300; white-space: nowrap; animation: fadeIn 0.3s ease; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── DATA ─────────────────────────────────────────────────────────────────
+
+const SYMPTOMS = [
+  { id:'nausea',      emoji:'🤢', label:'Nausea / Morning Sickness', color:'#7BA05B',
+    tips:['Eat small meals every 1–2 hours — never let your stomach go empty','Keep dry crackers or toast at bedside to eat before getting up','Ginger tea, ginger chews, or ginger ale can ease queasiness fast','Cold foods often smell and feel easier than hot ones — try smoothies or fruit','Vitamin B6 (10–25mg) can help significantly — confirm dosage with your OB','Avoid greasy, spicy, or very sweet foods during a flare-up']},
+  { id:'fatigue',     emoji:'😴', label:'Fatigue / Exhaustion',         color:'#9B8BB4',
+    tips:['With twins, your body is doing extraordinary work — rest is productive, not lazy','Short 15–20 min naps are restorative without disrupting night sleep','Dehydration amplifies fatigue — aim for 10–12 glasses of water daily','Light 10-min walks can boost energy better than resting sometimes','Ask for and accept help — this is the season for it','Iron-rich snacks (spinach, beans, red meat) help if fatigue feels extreme']},
+  { id:'heartburn',   emoji:'🔥', label:'Heartburn / Acid Reflux',      color:'#C8765A',
+    tips:['Eat smaller, more frequent meals instead of large ones','Stay upright for at least 30 min after eating — do not lie down','Prop yourself up at an angle when sleeping — flat makes it worse','Avoid spicy food, citrus, coffee, and chocolate during a flare-up','A glass of cold milk or yogurt can provide quick relief','Tums (calcium carbonate) is safe in pregnancy — confirm dose with OB']},
+  { id:'backpain',    emoji:'😣', label:'Back / Pelvic Pain',            color:'#C8976A',
+    tips:['A full-body pregnancy pillow between knees at night makes a huge difference','Warm compresses or a heating pad on low for 10–15 min on the area','Avoid lifting anything — twins add significant pelvic floor pressure','Prenatal yoga with hip flexor and glute stretches targets the source','A maternity support belt reduces pelvic and lower back pressure significantly','Wear supportive shoes — avoid heels entirely through the rest of pregnancy']},
+  { id:'swelling',    emoji:'🦵', label:'Swelling / Edema',              color:'#5A8FA3',
+    tips:['Elevate feet above heart level whenever resting — stack pillows','Compression socks (15–20 mmHg) worn from morning reduce swelling markedly','Drinking more water actually reduces fluid retention — stay hydrated','Reduce sodium — processed and fast foods are the biggest culprits','Avoid standing in one place for long; move and flex ankles frequently','Call your OB for sudden, severe, or facial/hand swelling (possible preeclampsia sign)']},
+  { id:'headache',    emoji:'🤕', label:'Headaches',                     color:'#8B7355',
+    tips:['Drink water first — dehydration is the #1 pregnancy headache cause','Cold or warm compress on your forehead or back of the neck','Rest in a quiet, dark room when one hits','Tylenol (acetaminophen) is safe — never take ibuprofen/Advil while pregnant','Frequent severe headaches warrant a blood pressure check and OB call','If reducing caffeine, do it gradually — withdrawal is a common trigger']},
+  { id:'sleep',       emoji:'🌙', label:'Can\'t Sleep / Restless',       color:'#556B8A',
+    tips:['A full-body pregnancy pillow is the single best sleep investment for twin mamas','Keep the room cool — body temperature runs higher during pregnancy','A consistent wind-down routine (same time, same ritual) trains your body','Limit fluids 1–2 hours before bed to reduce nighttime bathroom trips','For leg cramps: flex foot upward and massage calf firmly for 30 sec','Magnesium glycinate (250–350mg before bed) may help with leg cramps and sleep — ask OB']},
+  { id:'mood',        emoji:'💛', label:'Mood / Anxiety',                color:'#C8A44A',
+    tips:['Name what you\'re feeling — with twins, emotions are bigger than most people realize','A 10-min walk outside in fresh air can shift mood quickly and reliably','Write 5 minutes of stream-of-consciousness journaling to empty your mind','Call someone who leaves you feeling encouraged and seen','Even 2 minutes of quiet prayer or slow breathing shifts the nervous system','Tell your OB if anxiety feels persistent, pervasive, or overwhelming']},
+  { id:'shortbreath', emoji:'💨', label:'Shortness of Breath',           color:'#6A9E8F',
+    tips:['Slow down — your diaphragm has less room as twin belly grows','Sit upright or lean slightly forward to give lungs more space','Sleep propped at an angle — flat on your back restricts breathing and circulation','Avoid overexerting yourself; rest between tasks is not optional now','Try 4-count inhale, hold 2, 6-count exhale breathing to calm the sensation','Sudden severe breathlessness with chest pain = call OB or go to ER immediately']},
+  { id:'constipation',emoji:'😑', label:'Constipation / Bloating',       color:'#9B8B7A',
+    tips:['Drink 10–12 glasses of water daily — hydration is the foundation','High-fiber foods: prunes, pears, oatmeal, beans, leafy greens daily','Even a 10-min walk stimulates digestion significantly','Ask your OB about switching prenatals if yours is very high in iron','Colace (docusate sodium) stool softener is generally considered safe — confirm with OB','Avoid straining — it worsens hemorrhoids that are already more common with twins']},
+];
+
+const SEVERITIES = [
+  { label:'Mild',     value:1, color:'#7BA05B' },
+  { label:'Moderate', value:2, color:'#C8A44A' },
+  { label:'Rough',    value:3, color:'#C8765A' },
+];
+
+const TWIN_WEEKS = {
+  4:  { emoji:'🌱', size:'Poppy seeds', inch:'< 0.1 in each', title:'Journey Begins', tag:'', desc:'Both embryos have successfully implanted. hCG levels are rising — often higher with twins, which is why symptoms can start earlier and more intensely.', watchFor:['Begin prenatal vitamins with folic acid if not already','Schedule first OB appointment to confirm both heartbeats','Spotting from implantation is normal — heavy bleeding is not'] },
+  5:  { emoji:'🌾', size:'Sesame seeds', inch:'0.13 in each', title:'Tiny Hearts Forming', tag:'', desc:'Cardiac cells are beginning to pulse. The neural tube — which becomes the brain and spinal cord — is closing in both babies. Folic acid is critical right now.', watchFor:['Take prenatal vitamins consistently every day','Nausea may begin this week','Stay hydrated even if food sounds unappealing'] },
+  6:  { emoji:'🫛', size:'Sweet peas', inch:'0.25 in each', title:'Heartbeats Beginning', tag:'', desc:'Both babies\' hearts are starting to beat, typically 90–110 bpm. Your first ultrasound may confirm both heartbeats and chorionicity (mono vs. di-chorionic twins), which determines your monitoring plan.', watchFor:['Extreme fatigue is expected — your body is doing double the work','Nausea may be more severe than a singleton pregnancy','Rest as much as possible without guilt'] },
+  8:  { emoji:'🫐', size:'Blueberries', inch:'0.63 in each', title:'Both Heartbeats Visible', tag:'', desc:'Major organs are forming in both babies. Chorionicity should be confirmed by now — mono-chorionic twins require more frequent monitoring. Arm and leg buds are forming.', watchFor:['If you can\'t keep fluids down at all, call OB (hyperemesis is more common with twins)','Avoid raw fish, deli meats, and unpasteurized foods','Nausea typically peaks 6–10 weeks; relief often comes by 12–14'] },
+  10: { emoji:'🍇', size:'Grapes', inch:'1.2 in each', title:'All Systems Forming', tag:'', desc:'All major organs are formed in both babies. They\'re moving already — too tiny to feel yet. The nuchal translucency (NT) screening ultrasound is scheduled around 11–14 weeks, which is crucial for twin pregnancies.', watchFor:['Round ligament pain may begin as uterus expands faster with twins','Prenatal blood work panel is usually ordered this week','Research twin-specific OB and delivery options in your area'] },
+  12: { emoji:'🍊', size:'Clementines', inch:'2.1 in each', title:'First Trimester Complete 🎉', tag:'MILESTONE', desc:'A major milestone — risk of miscarriage drops significantly after 12 weeks. Both babies have complete vital organs. You are likely visibly showing already, as twin bumps appear earlier. Celebrate this.', watchFor:['Nausea often eases after week 12 for many mamas','Energy may begin returning — capitalize on it','Braxton Hicks contractions can start earlier with twins — tell OB if frequent'] },
+  14: { emoji:'🍋', size:'Lemons', inch:'3.4 in each', title:'Second Trimester Begins', tag:'', desc:'Welcome to the second trimester. Both babies are producing urine. Facial expressions are developing — they may already be making faces at each other.', watchFor:['Hydrate consistently — aim for 10–12 glasses daily','Varicose veins and hemorrhoids are more common with twins','Weight gain picks up now; your OB will give twin-specific targets'] },
+  16: { emoji:'🥑', size:'Avocados', inch:'4.6 in each', title:'Movement Starting', tag:'', desc:'Many twin mamas feel the first flutters this week — often described as bubbles or butterflies. Gender may be visible on ultrasound. Babies are making coordinated movements.', watchFor:['Begin noticing movement patterns even if you can\'t feel them yet','Back pain intensifies as your center of gravity shifts quickly with twins','A maternity support belt helps significantly from here on'] },
+  18: { emoji:'🫑', size:'Bell peppers', inch:'5.6 in each', title:'Anatomy Scan', tag:'APPOINTMENT', desc:'Twin anatomy ultrasounds are typically done at 18–20 weeks. Both babies are checked thoroughly: heart, brain, spine, all organs, and individual growth measurements. Prepare questions for this one.', watchFor:['Ask your provider about growth discordance between twins','Heartburn often begins in mid-second trimester','Childbirth education classes — look for twin-specific options'] },
+  20: { emoji:'🍌', size:'Bananas', inch:'10 in each (head to toe)', title:'Halfway There 🎉', tag:'MILESTONE', desc:'20 weeks! Each baby is about 10 inches long. With twins, your uterus is already the size of a full-term singleton belly at this point. You are doing something remarkable.', watchFor:['Begin Kegel exercises daily for pelvic floor strength','Swelling in ankles and feet typically starts around now','Compression socks and leg elevation are your friends from here on'] },
+  22: { emoji:'🌽', size:'Ears of corn', inch:'10.9 in each', title:'Looking Like a Baby', tag:'', desc:'Both babies now look like the newborns you\'ll soon meet. Lips, eyelids, and eyebrows are well-formed. If they\'re in the same sac, they may be holding hands.', watchFor:['Leg cramps at night are common — flex foot upward and massage the calf','Magnesium glycinate may help with leg cramps (ask OB)','Braxton Hicks contractions may become noticeable — frequent or painful = call OB'] },
+  24: { emoji:'🌽', size:'Ears of corn (full)', inch:'11.8 in each', title:'Viability Milestone 🎉', tag:'MILESTONE', desc:'24 weeks is a critical milestone — both babies could survive outside the womb with medical support. Growth ultrasounds typically become more frequent now. You\'ve reached a moment worth marking.', watchFor:['Know signs of preterm labor: regular contractions, pelvic pressure, water breaking, bleeding','With twins, call L&D if you have 4+ contractions in one hour','Growth scans every 3–4 weeks typically begin around now'] },
+  26: { emoji:'🥬', size:'Heads of lettuce', inch:'14 in each', title:'Eyes Opening', tag:'', desc:'Both babies\' eyelids are opening for the first time. They respond to light now. Brain activity for hearing and visual processing is accelerating rapidly.', watchFor:['Glucose tolerance test (GD screening) is typically done this week — risk is higher with twins','Install car seats and pick your pediatrician','Confirm birth plan conversation with your OB'] },
+  28: { emoji:'🍆', size:'Eggplants', inch:'14.8 in each', title:'Third Trimester 🎉', tag:'MILESTONE', desc:'Third trimester! Babies are about 2.5 lbs each. Twin mamas now typically have monitoring every 2 weeks, plus growth ultrasounds every 3–4 weeks. You\'re in the home stretch.', watchFor:['Shortness of breath becomes significant — sleeping propped up helps','Pelvic pressure is real and growing — a support belt makes a difference','Pack your hospital bag now — twins can come earlier than expected'] },
+  30: { emoji:'🥬', size:'Large cabbages', inch:'15.7 in each', title:'Brain Connections', tag:'', desc:'Billions of brain connections are forming in both babies. They\'re developing individual sleep-wake cycles — you may already notice patterns of activity and quiet.', watchFor:['Heartburn often peaks in week 28–32 — sleep at 45° and avoid eating before bed','Restless legs syndrome is very common — magnesium and gentle stretching help','Stock the freezer with meals while you still have energy'] },
+  32: { emoji:'🥒', size:'Summer squashes', inch:'16.7 in each', title:'Practicing to Breathe', tag:'', desc:'Both babies are practicing breathing movements with well-developed lungs. They\'re about 4 lbs each. Non-stress tests (NSTs) may begin now — these monitor each baby\'s heart rate.', watchFor:['Know your hospital route; practice the drive','Know your OB\'s after-hours and on-call number','Any decrease in fetal movement is worth a call to your OB — don\'t wait'] },
+  34: { emoji:'🍈', size:'Cantaloupes', inch:'17.7 in each', title:'Nearly Full Term for Twins', tag:'', desc:'34-week twins have excellent outcomes. Lungs are well-matured with surfactant. Many OBs begin planning delivery timing in earnest this week. You\'re in the final stretch.', watchFor:['Preeclampsia watch intensifies — sudden facial/hand swelling, severe headache, vision changes = call OB NOW','Rest is your primary job now; reduce obligations','Hospital bag should be packed and in the car'] },
+  36: { emoji:'🥬', size:'Romaine lettuces', inch:'18.7 in each', title:'Full Term for Twins 🎉', tag:'MILESTONE', desc:'36 weeks is full term for a twin pregnancy! Both babies are completely developed. Most OBs recommend delivery between 36–38 weeks for di-chorionic twins. The finish line is here.', watchFor:['Discuss induction or C-section timing with your OB this week','Nesting instinct is strong — don\'t overdo it; rest still matters','Signs of labor: contractions every 5 min for 1 hour, water breaking, or mucus plug loss'] },
+  38: { emoji:'🎃', size:'Pumpkins', inch:'19.6 in each', title:'Almost Time 💛', tag:'', desc:'Most twin pregnancies deliver by 38 weeks. Both babies are fully ready for the outside world. You have done something extraordinary carrying them this far. Trust your body and your OB.', watchFor:['Go to L&D: contractions every 5 min for 1 hour, water breaking, or anything that feels wrong','You are prepared. You are ready. These babies are so loved already.',''] },
+};
+
+
+const COACH_WEEKS = {
+  4: {
+    focus: "Two tiny miracles are settling in. Your body is already working differently than it ever has before — because it's caring for two.",
+    babies: "Both embryos have implanted and are establishing their own placenta(s) and sac(s). Your hCG levels are often 30–50% higher with twins, which is why symptoms can arrive earlier and feel more intense than any pregnancy book prepares you for.",
+    body: "You may feel nothing yet — or you may already notice unusual fatigue, breast tenderness, or a heightened sense of smell. Both are completely normal. Progesterone is surging to sustain both pregnancies, and it creates that heavy, can't-get-off-the-couch exhaustion.",
+    nutrition: { spotlight:"Folate (Folic Acid)", why:"Neural tube closure is happening in both babies right now. Folate prevents neural tube defects in both — and your needs are higher with twins than any standard recommendation accounts for.", foods:["Leafy greens: spinach, kale, romaine","Lentils and black beans","Fortified cereals","Avocado","Prenatal vitamin — every single day without fail"] },
+    partner: ["Book the first OB appointment — confirm the provider has twin pregnancy experience","Research mono vs. di-chorionic twins — chorionicity determines your entire care plan","Start handling all heavy lifting, grocery runs, and cooking without being asked","Tell her she is already doing something remarkable, even if she can't feel it yet"],
+    obQuestions: ["When will we have our first ultrasound to confirm both heartbeats?","Can you confirm chorionicity as early as possible?","Should I be seeing a maternal-fetal medicine (MFM) specialist?","Are there additional supplements I should take for a twin pregnancy?"],
+    prepNow: ["Start prenatal vitamins with at least 800mcg folic acid — today","Eliminate alcohol, raw fish, deli meats, and high-mercury fish entirely","Rest without guilt — your body is already working far harder than it looks","Download a pregnancy tracker but look specifically for twin-relevant content"]
+  },
+  6: {
+    focus: "Two heartbeats may be visible this week. That moment changes everything.",
+    babies: "Both babies' hearts are beginning to beat at 90–110 bpm each. Brains and spinal cords are forming in both. They're about the size of sweet peas — but their growth rate is remarkable. Chorionicity (mono vs. di) should be confirmed at this ultrasound.",
+    body: "Nausea, profound fatigue, and breast tenderness are likely in full force. With twins, hCG is often 2–3× higher than a singleton pregnancy — this is why you're not being dramatic. These symptoms are genuinely more intense. If you're struggling, that's not weakness, it's biology.",
+    nutrition: { spotlight:"Protein", why:"Protein is the foundational building block for two growing babies. Twin pregnancies require significantly more protein — aim for 100–175g daily, which sounds like a lot because it is.", foods:["Eggs — easy protein even when nauseous","Greek yogurt and cottage cheese","Peanut or almond butter on crackers","Chicken or turkey in whatever small amounts you can manage","Protein shakes if eating feels impossible"] },
+    partner: ["Take over all cooking — food smells can be brutal triggers right now","Keep the kitchen stocked with her safe foods: crackers, ginger ale, plain rice, whatever she can stomach","Let her sleep any time she needs to — without suggesting she do anything else","Check your insurance coverage now — twin pregnancies mean significantly more ultrasounds and specialist visits"],
+    obQuestions: ["Are both heartbeats strong and at appropriate rates?","What type are these twins — mono or di-chorionic, mono or di-amniotic?","Based on chorionicity, how often will ultrasounds be needed?","Should we add an MFM specialist to our care team?"],
+    prepNow: ["Keep crackers at the bedside — eat them before your feet hit the floor each morning","Eat every 1–2 hours even without hunger — an empty stomach worsens nausea significantly","Ask your OB about Vitamin B6 (10–25mg) for nausea — it's safe and often helpful","Give yourself complete permission to be unproductive right now — growing two humans is your entire job"]
+  },
+  8: {
+    focus: "Both babies are officially fetuses. The embryonic period — the most critical developmental window — is ending.",
+    babies: "At about 0.63 inches each, all major organs are in early formation. Tiny fingers and toes are forming. Chorionicity must be confirmed by now — mono-chorionic twins require significantly more frequent monitoring than di-chorionic twins, so this distinction matters enormously for your care.",
+    body: "Nausea typically peaks weeks 6–10. Many twin mamas describe this as the hardest stretch of the entire pregnancy. Your uterus is growing faster than any singleton — you may already be noticeably showing. Bloating and constipation are common as progesterone slows your digestion.",
+    nutrition: { spotlight:"Iron + Vitamin B6", why:"Iron fights the fatigue that comes from producing extra blood volume for two placentas. B6 directly reduces nausea. Both matter urgently this week.", foods:["Red meat in small amounts for heme iron","Spinach and lentils for plant-based iron","Bananas (B6 — gentle on the stomach)","Avocado (B6 plus healthy fat)","Pair iron-rich foods with Vitamin C to absorb significantly more"] },
+    partner: ["Handle all grocery shopping — go without her if smells are unbearable for her","Do all household tasks without mentioning it or keeping score","If she's barely eating, don't pressure her — just keep offering bland, safe options quietly","Look into your workplace paternity leave policy now — understanding your options takes time"],
+    obQuestions: ["Has chorionicity been definitively confirmed?","When is our nuchal translucency (NT) screening scheduled?","Are there any first-trimester blood tests beyond the standard panel for twins?","What are your specific weight gain recommendations for our body type with twins?"],
+    prepNow: ["Consider a meal delivery service through the first trimester — cooking may genuinely be impossible","Start a simple symptom journal — quick notes will be valuable at OB appointments","Research twin-specific birth classes and register early — they fill quickly","Talk to HR about short-term disability and FMLA options before you're in crisis mode"]
+  },
+  10: {
+    focus: "Both babies are fully formed. From here through birth, everything is growth. You're almost through the hardest part.",
+    babies: "All major organ systems exist in both babies — they're developing and maturing now. They can make small movements and respond to stimulation. The nuchal translucency (NT) screening window opens at 11 weeks — this is a crucial appointment for twin pregnancies.",
+    body: "For many twin mamas, nausea begins to ease after week 10 — though not all. Round ligament pain may begin as your uterus expands rapidly. Frequent urination continues as the uterus presses on your bladder. You're growing faster than expected, and people may have already noticed.",
+    nutrition: { spotlight:"Calcium & Vitamin D", why:"Both babies are beginning to mineralize bones. You need 1,200–1,500mg of calcium daily with twins. Vitamin D is what makes calcium actually absorb — and most people are deficient.", foods:["Dairy: milk, cheese, yogurt in any form","Fortified plant milks","Salmon and sardines (protein + calcium + D)","Kale, bok choy, broccoli","Almonds","20 min of sunlight daily when possible"] },
+    partner: ["Research maternal-fetal medicine (MFM) specialists in your area — you may need one and referrals take time","Start a shared document tracking appointments, ultrasound results, and questions","Encourage her as nausea hopefully begins to lift — she's almost through the hardest part","Start the twin logistics conversation: childcare, car, space at home — the details are complex"],
+    obQuestions: ["When is our NT scan exactly, and what does it screen for?","Should we have an MFM specialist alongside our OB going forward?","What are your specific weight gain targets for our situation?","Does our chorionicity type change our risk profile for anything we should know about?"],
+    prepNow: ["Schedule your NT scan now if it isn't already booked — the window is 11–14 weeks only","Research whether your delivery hospital has a Level 3 NICU — twins have higher NICU admission rates","Start thinking about a double stroller — research takes time and they're expensive","Be patient with yourself — first trimester with twins is genuinely one of the hardest seasons"]
+  },
+  12: {
+    focus: "First trimester complete. You have cleared a major milestone. Celebrate this — you have earned it.",
+    babies: "Both babies are about 2 inches long with complete vital organ systems. They have facial features, fingerprints, and are practicing swallowing. You likely have a visible bump already — twin bumps arrive weeks earlier than singleton ones, and it will continue to arrive faster.",
+    body: "Nausea often significantly improves after week 12 for many mamas — though some carry it longer. Energy may begin returning. Your uterus is now felt above your pubic bone. You may start receiving unsolicited comments about your size. You are allowed to ignore every single one of them.",
+    nutrition: { spotlight:"Omega-3 Fatty Acids (DHA)", why:"DHA is essential for brain and eye development in both babies. Two developing brains have enormous DHA needs — and most prenatals don't contain nearly enough.", foods:["Salmon (limit to 2× per week — low mercury)","Sardines and herring","Walnuts and chia seeds","Flaxseed ground into yogurt or oatmeal","DHA supplement — ask your OB (300mg+ daily)"] },
+    partner: ["Celebrate week 12 intentionally — plan something that honors what she has accomplished","Discuss when to publicly announce the twin news","Research NICU insurance coverage now — twins have a higher chance of NICU time and it can be expensive","Start budgeting for two of everything — car seats, cribs, swings, bottles — twin gear adds up fast"],
+    obQuestions: ["With the first trimester behind us, what does monitoring look like going forward?","Are there any genetic screening results to discuss?","When should we schedule the anatomy ultrasound — and will both babies be assessed separately?","Can you walk us through delivery timeline expectations for our twin type?"],
+    prepNow: ["Make your twin pregnancy announcement if you're ready","Begin researching pediatricians — interview before babies arrive, not after","Think about postpartum support: family, postpartum doula, night nurse — book early","Enjoy the energy if it returns — use this window to accomplish things while you feel good"]
+  },
+  14: {
+    focus: "Welcome to the second trimester. For many twin mamas, this is the window of feeling most like yourself.",
+    babies: "Both babies are about 3.4 inches with working kidneys producing urine. Facial expressions are developing. They may already be reaching toward each other. Their bodies are growing rapidly to catch up to their large heads.",
+    body: "Appetite is likely returning with force. Many mamas feel a genuine burst of energy now — this is the golden window and it's worth enjoying. Your belly is growing noticeably faster than a singleton. Round ligament pain — sharp twinges on the sides — may come and go as ligaments stretch.",
+    nutrition: { spotlight:"Complex Carbohydrates", why:"As appetite returns and energy increases, quality carbs are your fuel source. Gestational diabetes risk is higher with twins — eating complex over simple carbs matters significantly from here forward.", foods:["Oats and whole grain toast at breakfast","Sweet potatoes at lunch or dinner","Brown rice, quinoa, and lentils","Fresh fruit over fruit juice","Beans as a carb-plus-protein combination","Avoid white bread, sugary snacks, and refined carbs consistently"] },
+    partner: ["Plan a babymoon if travel is possible — 14–20 weeks is the ideal window and this may be your last trip as two","Start the nursery if you're DIY-ing it — it takes longer than expected without fail","Learn the signs of preterm labor now — not when it might be happening","Have an honest money conversation: twins roughly double every baby expense"],
+    obQuestions: ["What is your approach to cervical length monitoring? A shorter cervix increases preterm risk significantly with twins.","Should we be tracking weight gain more formally?","When will the anatomy ultrasound be — and will both babies be checked separately and completely?","At what point do you typically plan delivery for our twin type?"],
+    prepNow: ["Book your anatomy ultrasound if not already scheduled (18–20 weeks for twins, sometimes earlier)","Register for twin-specific childbirth education classes — they fill up","Buy a pregnancy pillow this week — your sleep quality will improve immediately","Start wearing a maternity support belt if back and pelvis are already feeling the weight"]
+  },
+  16: {
+    focus: "You may feel the first flutters of two babies this week — and each will have their own pattern.",
+    babies: "Both babies are about 4.6 inches with coordinated movement. Gender may be identifiable on ultrasound. They're beginning to hear sounds from outside the womb and have been responding to light for weeks. They may be making faces at each other.",
+    body: "The first flutters of movement may begin — described by many as bubbles, butterflies, or popcorn popping. Back pain often intensifies this week as your center of gravity shifts rapidly with twin weight. Varicose veins and swelling in legs can begin. You may start looking visibly pregnant to strangers — and they will say things.",
+    nutrition: { spotlight:"Magnesium", why:"Magnesium reduces leg cramps (more common with twins), supports bone development in both babies, and can meaningfully improve sleep quality. Many pregnant women — especially those carrying twins — are deficient.", foods:["Pumpkin seeds (highest magnesium density)","Dark chocolate in small amounts","Almonds and cashews","Black beans and lentils","Spinach and avocado","Magnesium glycinate supplement at bedtime — ask OB (200–300mg)"] },
+    partner: ["Pay attention to fetal movement once it starts — you'll want to learn both babies' patterns over time","Order a maternity support belt this week — the difference is immediate and significant","Order compression socks for her — they genuinely help with swelling and varicose veins starting now","Take over or share any tasks requiring prolonged standing — this will become increasingly important"],
+    obQuestions: ["Will we be able to determine gender at our next ultrasound?","Should we begin cervical length monitoring given the preterm risk with twins?","Are there any activity restrictions I should know about at this stage?","Is weight gain on track for a twin pregnancy specifically?"],
+    prepNow: ["Begin informally tracking fetal movement — just notice if patterns change significantly","Get a maternity support belt if back or pelvis pain is significant","Wear compression socks daily starting today — morning to evening","Research your hospital's NICU level — Level 3 is ideal for twins, especially if premature"]
+  },
+  18: {
+    focus: "Anatomy scan week. This is one of the most significant appointments of your entire twin pregnancy — come prepared.",
+    babies: "Twin anatomy ultrasounds are done 18–20 weeks and are thorough. Each baby is assessed individually — heart (4 chambers), brain, spine, kidneys, stomach, limbs, facial features, and individual growth measurements. Budget 45–90 minutes. Both babies get their own complete workup.",
+    body: "Heartburn often begins mid-second trimester as the growing twin uterus pushes up on the stomach. Shortness of breath may start for the same reason. Your belly is growing faster than most expecting-one parents expect — comments will multiply.",
+    nutrition: { spotlight:"Choline", why:"Choline is critical for brain development and is almost always overlooked in prenatal nutrition conversations. With two brains developing simultaneously, choline needs are significant — and most prenatals contain almost none.", foods:["Eggs — especially yolks (richest choline source by far)","Beef and chicken","Salmon","Shiitake mushrooms","Kidney beans and lentils","Ask your OB about a separate choline supplement (450–930mg)"] },
+    partner: ["Come to the anatomy scan — this is not an appointment to miss","Write down questions together before you go — the sonographer can explain what you're seeing","Ask specifically about growth discordance between babies — this is the number to understand","After the scan, take her somewhere that marks the moment — this is a milestone worth honoring"],
+    obQuestions: ["Can you walk us through what you're measuring for each baby specifically?","Are the babies growing at similar rates — what is the current discordance percentage?","What does each baby's heart structure look like?","What is my cervical length, and what does it mean for our preterm risk?"],
+    prepNow: ["Register for childbirth education classes this week if not done","Schedule pediatrician interviews — they book far in advance, especially good ones","If you need a bigger car or home, have that conversation now — logistics need lead time","Research and book a postpartum doula or night nurse — many book months in advance"]
+  },
+  20: {
+    focus: "Halfway there. You are at the midpoint of carrying two babies, and that deserves to be acknowledged.",
+    babies: "Each baby is about 10 inches long. Your uterus is already the size of a full-term singleton belly at 20 weeks. Both babies are swallowing amniotic fluid and may have distinct sleep-wake patterns you'll start to recognize — one active in the morning, one at night.",
+    body: "Swelling in ankles and feet typically begins this week. Sleep may start becoming genuinely difficult. Leg cramps may appear at night. Your belly button may be flattening or starting to pop. The weight of two babies on your pelvis is accumulating — a support belt helps more than most people expect.",
+    nutrition: { spotlight:"Water & Electrolytes", why:"Swelling, leg cramps, and headaches are often dehydration or electrolyte signs. Your blood volume is 50% higher with twins than normal — you need significantly more fluid than any standard recommendation accounts for.", foods:["10–12 glasses of water minimum daily — consistently","Coconut water for natural electrolytes","Watermelon and cucumber for hydration with flavor","Electrolyte packets without sugar (LMNT, etc.) are fine","Reduce sodium — it's the primary driver of swelling","A pinch of sea salt in water can help with muscle cramps"] },
+    partner: ["Buy a full-body pregnancy pillow this week — it genuinely changes sleep quality for twin mamas","Take over all tasks that require bending, heavy lifting, or prolonged standing — all of them","Mark the halfway milestone in a meaningful way — she has carried two babies to 20 weeks","Learn infant CPR together — schedule a class now before the calendar fills up"],
+    obQuestions: ["How does my growth compare to twin pregnancy norms at 20 weeks?","Should I start formal kick counts — and how does that work with twins?","When do we schedule our next growth ultrasound?","Are there any activity modifications I should make from this point forward?"],
+    prepNow: ["Begin daily pelvic floor exercises (Kegels) — they matter more with twins than you'd think","Order the pregnancy pillow now if you haven't","Wear compression socks every morning before swelling starts","Have an honest conversation with your OB about birth plan — including C-section likelihood with twins"]
+  },
+  22: {
+    focus: "Both babies are fully formed and beginning to look exactly like the newborns you'll hold. The details are filling in.",
+    babies: "Both babies are about 10.9 inches and weigh roughly 1 pound each. Eyelids, eyebrows, and lips are distinct. They can hear clearly — your voice, your heartbeat, sounds from outside. If they're sharing space, they may be holding each other.",
+    body: "Braxton Hicks contractions may begin — painless tightening of the uterus, usually irregular. Leg cramps at night are very common with twins. Your body is producing 50% more blood volume than normal. Heartburn and back pain continue to intensify as the uterus grows.",
+    nutrition: { spotlight:"Zinc", why:"Zinc supports immune function and cell growth in both babies. Twin pregnancies increase zinc requirements substantially. It also supports your immune system, which is more challenged during pregnancy than most people realize.", foods:["Beef, pork, and chicken consistently","Pumpkin seeds — highest plant-based zinc","Cashews and almonds","Chickpeas and lentils","Whole grains and quinoa","Shellfish (oysters especially) if you tolerate them"] },
+    partner: ["Learn the exact difference between Braxton Hicks and real contractions — and when to call the OB","Memorize the signs of preterm labor: regular contractions, pelvic pressure, fluid leakage, bleeding","Save the OB after-hours number and the L&D direct number in your phone — both of you","Cook double batches of everything and freeze half — you're entering the stage where her energy begins declining"],
+    obQuestions: ["Should we schedule a cervical length check this week or soon?","At what point should activity be restricted?","When is our next growth ultrasound, and what are you watching for between the twins?","Is there anything specific about our chorionicity type we should watch for in the second half?"],
+    prepNow: ["Memorize the signs of preterm labor — both of you — and know exactly what to do","Have the OB after-hours and L&D direct numbers saved in both phones right now","Begin building a freezer meal supply — soups, casseroles, anything reheatable","Call pediatrician offices this week to schedule interviews — the good ones book out months"]
+  },
+  24: {
+    focus: "Viability. This week carries a weight that every twin mama feels. Both babies could survive outside the womb with support.",
+    babies: "Both babies are about 11.8 inches and nearly 1.5 lbs each. Brains are growing rapidly. Lungs are maturing and surfactant is beginning to form. Growth ultrasounds every 3–4 weeks typically begin now — each baby's growth is tracked individually from here forward.",
+    body: "Pelvic pressure is increasing significantly. Shortness of breath may begin as the uterus pushes on the diaphragm. Swelling in legs and feet is more pronounced. Sleep is harder than before. The physical demands of a twin pregnancy are very real at 24 weeks.",
+    nutrition: { spotlight:"Vitamin C + Iron Pairing", why:"Iron deficiency anemia is common in twin pregnancies — you're producing blood for three. Pairing iron-rich foods with Vitamin C dramatically improves how much iron you actually absorb.", foods:["Spinach salad with bell peppers and lemon dressing","Beef stir fry with broccoli","Lentil soup with tomatoes","Bean tacos with fresh salsa","Take iron supplement with orange juice, never with milk or coffee","Wait 1–2 hours between calcium-rich foods and iron supplement"] },
+    partner: ["Learn preeclampsia signs — higher risk with twins: sudden face/hand swelling, severe headache, vision changes = call OB immediately, not tomorrow","Go to growth ultrasound appointments from here on when at all possible","Protect her afternoon rest — it should be non-negotiable from this point","Research your hospital's NICU capabilities — Level 3 NICU handles the most complex twin situations"],
+    obQuestions: ["What is the growth discordance between the twins, and at what percentage do you consider intervention?","When is our glucose tolerance test scheduled?","What specific preterm labor signs should I watch for with our twin type?","At what cervical length would you recommend restrictions or medical intervention?"],
+    prepNow: ["Hospital bag should be partially packed by now — twins can arrive without warning","Schedule glucose tolerance test if not already done — GD risk is significantly higher with twins","Practice the plan: who drives, what route, who gets called first, what to grab","Discuss maternity leave dates with your employer — you may need to start earlier than expected"]
+  },
+  26: {
+    focus: "Both babies' eyes are opening. They see light, they hear your voice, and they already know you.",
+    babies: "Both babies' eyelids are opening for the first time. Visual processing is developing rapidly. They've been hearing for weeks — but now both hearing and vision are sharpening. Talk to them, sing, read aloud. Babies recognize their mother's voice at birth because of exactly this.",
+    body: "Glucose tolerance test typically happens this week. Swelling, back pain, and heartburn continue building. Shortness of breath is common and will continue. Sleep disruption is significant — extra pillows, consistent routine, and cool room temperature help.",
+    nutrition: { spotlight:"Fiber", why:"Constipation is very common in pregnancy and gets worse as the twin uterus compresses the intestines further. High fiber foods keep things moving and significantly reduce discomfort — and they pair with the hydration you're already doing.", foods:["Prunes (natural laxative effect — 4–6 daily)","Oatmeal with chia seeds every morning","Pears, apples, and berries with skins","Beans and lentils as often as possible","Whole grain bread and pasta over white","Always drink water with high-fiber foods or they don't work"] },
+    partner: ["If not already done, install both car seats and get them inspected — fire stations do free inspections","Complete hospital pre-registration paperwork before week 28","Cook double and freeze half every time you cook from here forward — consistently","Read a book on newborn twin care and sleep scheduling — specifically how to synchronize two"]  ,
+    obQuestions: ["What are my glucose test results and what do they mean for the remainder of the pregnancy?","Should we tour the labor and delivery unit and the NICU now?","At what point do you typically recommend modified rest for twin pregnancies?","Can we walk through the delivery scenarios — what leads to C-section vs. vaginal delivery with twins?"],
+    prepNow: ["Install both car seats and get them inspected — don't wait","Complete hospital registration before week 28 — this is commonly overlooked until it's urgent","Tour the L&D unit and NICU at your hospital so it's familiar before labor","Talk to your OB about when to start maternity leave — twin mamas often go earlier than expected"]
+  },
+  28: {
+    focus: "Third trimester. You are in the final stretch. The home you've built for these two is extraordinary.",
+    babies: "Both babies are about 2.5 pounds each. Their brains are undergoing massive growth — billions of connections forming. Lungs are producing surfactant. Both babies have individual sleep-wake cycles — you may notice one active at night, one in the morning.",
+    body: "Shortness of breath becomes significant as the uterus pushes the diaphragm up. Fatigue returns with real force. Swelling, back pain, and pelvic pressure are all intensifying. Sleeping propped at an angle helps with breathing and heartburn. Modified rest becomes appropriate.",
+    nutrition: { spotlight:"Complete Protein at Every Meal", why:"Third trimester is peak growth time — each baby can gain up to half a pound per week. Complete protein at every meal fuels that growth and maintains your strength and muscle through the most physically demanding stretch.", foods:["Eggs at breakfast without fail","Chicken, turkey, or fish at lunch","Greek yogurt and cottage cheese as snacks","Beans and grains combined make a complete protein","Protein shake if appetite is suppressed by fullness","Aim for 100+ grams of protein daily"] },
+    partner: ["Hospital bag should be fully packed and in the car — twins can come early without any warning","Know the fastest route to the hospital and a backup route","Know the OB after-hours number and L&D direct number from memory","Reduce her social obligations and commitments — her job is to rest and grow two babies now"],
+    obQuestions: ["How often will we have appointments from now through delivery?","When do growth ultrasounds increase in frequency?","What is the plan if labor starts before 34 weeks? Before 36 weeks?","Are there signs that should send us directly to L&D without calling first?"],
+    prepNow: ["Pack the hospital bag — completely, both of you, this week","Know the exact plan: who drives, what route, who gets called first","Finalize newborn plans: pediatrician, feeding approach, first-weeks support","Stock the home: newborn diapers, size 1s, wipes, onesies — enough for two"]
+  },
+  30: {
+    focus: "Rest is your primary job now. Everything else is secondary. You have earned this permission.",
+    babies: "Both babies are gaining fat rapidly — about a pound every two weeks each. Brains are forming billions of connections. They're running out of room and you'll feel every movement — kicks, rolls, hiccups. Their individual personalities are already distinct in how they move.",
+    body: "Everything is harder now — that is true and it's okay to say it. Sleep is significantly disrupted. Heartburn peaks in weeks 28–32. Breathing requires more effort. Pelvic pressure and back pain are constant. Nesting instinct may be powerful — honor it in small doses and then rest.",
+    nutrition: { spotlight:"Vitamin K & Vitamin E", why:"Vitamin K supports blood clotting for both babies at birth and your own postpartum recovery. Vitamin E supports placental health and healthy fat deposition in both babies during this final growth sprint.", foods:["Leafy greens for Vitamin K: kale, spinach, Swiss chard","Avocado (K and E)","Olive oil and nuts for Vitamin E","Broccoli and Brussels sprouts","Eggs","Stay consistent with your prenatal vitamin — don't skip it"] },
+    partner: ["Cook, freeze, and stock the home — make this a consistent weekly rhythm now through birth","Handle all laundry, dishes, and maintenance without being asked or mentioning it","Protect her rest period in the afternoon as genuinely non-negotiable","Pray with her and over the babies — these final weeks carry a weight and a wonder worth meeting with faith"],
+    obQuestions: ["Are both babies still growing at appropriate and similar rates?","Is growth discordance within acceptable limits?","When do non-stress tests (NSTs) begin?","What is your current delivery recommendation and timeline for our specific twin situation?"],
+    prepNow: ["Finalize the nursery — it doesn't need to be perfect, just ready and safe","Identify who will help the first two weeks: family, doula, night nurse — confirm commitments","Write out a postpartum plan: meals, overnight help, visitor boundaries, and boundaries around those boundaries","Review your birth plan with your OB to make sure it's documented and realistic for twins"]
+  },
+  32: {
+    focus: "32-week twins are doing beautifully. Non-stress tests likely begin now — a close watch that is a gift, not a concern.",
+    babies: "Both babies are about 4 pounds each and practicing breathing movements regularly. Skin is smoothing as fat accumulates. At 32 weeks, twins born now do very well with modern NICU care. Their reflexes, sleep cycles, and senses are fully functional.",
+    body: "The weight and pressure are very significant now. Walking for extended periods may be uncomfortable. Pelvic girdle pain is common — a support belt makes a real difference. Frequent urination is constant and will increase. You are doing genuinely hard, heroic work every single day.",
+    nutrition: { spotlight:"Collagen & Bone Broth", why:"Collagen supports connective tissue and skin elasticity under the load of two babies. It helps your joints absorb the extra weight. Bone broth is deeply nourishing, easy to sip throughout the day, and provides minerals difficult to get otherwise.", foods:["Bone broth sipped warm like tea throughout the day","Collagen powder added to smoothies or warm drinks","Citrus and berries (Vitamin C is what activates collagen synthesis)","Chicken with skin","Eggs","Small frequent meals — large ones cause significant discomfort now"] },
+    partner: ["Go to every remaining appointment — your presence matters and delivery planning is intensifying","Know what to do if her water breaks at home: stay calm, call OB, grab the bag, drive carefully","Finalize paternity leave paperwork with your employer this week","Both car seats should be installed and inspected — not just purchased"],
+    obQuestions: ["When will NSTs begin and what exactly will they monitor?","What is your expected delivery date range based on how things are progressing?","If I go into labor in the next few weeks — induction, C-section, or vaginal if positions allow?","What should send us directly to L&D without calling first?"],
+    prepNow: ["Hospital bag in the car — this week without delay","Newborn essentials stocked for two: diapers in newborn and size 1, wipes, hats, onesies","Confirm pediatrician and when your first visit post-birth is scheduled","Arrange meal delivery or prep service for the first 4–6 weeks postpartum — do this now"]
+  },
+  34: {
+    focus: "Nearly there. 34-week twins have excellent outcomes, and you have carried them with extraordinary care.",
+    babies: "Both babies are about 5 pounds with well-developed lungs. Surfactant production is excellent. 34-week babies typically need minimal NICU intervention. Their sleep patterns, reflexes, and senses are fully mature. They are almost ready.",
+    body: "Rest is the primary job. You are carrying extraordinary weight. Pelvic pressure may make walking uncomfortable. Shortness of breath is significant. Braxton Hicks may be frequent — knowing the difference between practice contractions and real ones matters enormously now.",
+    nutrition: { spotlight:"Small, High-Density Meals", why:"Your stomach has almost no room with two babies compressing everything upward. Small meals every 1–2 hours with high nutritional density keep you fueled without the significant discomfort that larger meals cause.", foods:["Half an avocado with eggs","Small protein smoothies sipped slowly","A handful of nuts with a piece of fruit","Greek yogurt with berries","Small portions of whatever sounds good — consistent fuel matters more than volume","Avoid large meals entirely for the rest of pregnancy"] },
+    partner: ["Be within reach at all times — or ensure she's not alone for extended periods","Know the exact signs of labor: contractions every 5 min for 1 hour, water breaking, bleeding, unrelenting pressure","Bag in the car, route confirmed, numbers saved in both phones","Tell her what she has done is extraordinary. Tell her specifically. She needs to hear it from you."],
+    obQuestions: ["What is our planned delivery date and what type of delivery are you recommending?","What are the specific signs to call you versus go directly to L&D?","Are both babies in good positions for the delivery type we're planning?","What does our monitoring schedule look like for these final weeks?"],
+    prepNow: ["Finalize postpartum help — who is staying with you the first two weeks and what are their exact roles?","Write out your birth plan — keep it simple and flexible, twins require adaptability","Have an honest mental conversation about C-section possibility — be prepared for it","Rest. Everything that is not essential can and should wait."]
+  },
+  36: {
+    focus: "Full term for twins. You did it. These babies are ready, and so are you.",
+    babies: "Both babies are fully developed — about 18 inches and roughly 6 pounds each. Every organ system is mature. They've been practicing breathing, swallowing, blinking, and sucking. They know your voice. They know your heartbeat. They are ready to meet you.",
+    body: "Your body is preparing for labor. The cervix is beginning to soften and efface. You may lose your mucus plug — a sign that labor is approaching. Contractions may begin. Nesting instinct is strong and powerful. Rest even when instinct says to clean and organize everything.",
+    nutrition: { spotlight:"Dates & Light Foods", why:"Research suggests 6 Medjool dates daily in the final weeks may support cervical ripening and reduce labor duration. Whether you embrace the research or not, dates are high in fiber, iron, and potassium — and labor requires sustained energy.", foods:["6 Medjool dates daily","Light, easily digestible foods as appetite shifts","Stay very well hydrated — labor is a physical endurance event","Raspberry leaf tea (confirm with OB — some recommend after 36 weeks)","Honey sticks for quick energy","Avoid heavy, greasy meals in case labor begins soon"] },
+    partner: ["Do not take extended trips or be unavailable — this is the delivery window","House clean, food stocked, laundry done — these things should not be on her mind now","Tell her she is the most courageous person you have ever known. Because she is.","Pray together — for safe delivery, for healthy babies, for peace that surpasses what you can manufacture on your own"],
+    obQuestions: ["What is the exact plan — when are we scheduling induction or C-section?","What are we watching for in each baby's position before delivery?","If natural labor starts, do we come in immediately or wait?","What should we expect from recovery — especially if it's a C-section?"],
+    prepNow: ["Your bag is in the car. The route is confirmed. The numbers are saved.","Tell the people who matter that the babies are almost here","Do something meaningful with your spouse before life changes forever — a quiet dinner, a walk, a prayer","Know that you are ready for this. Even when it doesn't feel that way."]
+  },
+  38: {
+    focus: "You are at the threshold. Two babies. Two names. Two futures. Everything you have done to reach this moment was worth it.",
+    babies: "Both babies are fully mature — ready in every way for the world outside your womb. They know your heartbeat, your voice, your rhythm. They have spent 38 weeks becoming exactly who they are. They are ready to meet the family waiting for them.",
+    body: "You have carried two human beings to full term. Whatever delivery looks like — planned C-section, induction, natural labor — your body has done something most people will never fully comprehend. Trust it. Trust your OB. Trust the preparation you have done. You are ready.",
+    nutrition: { spotlight:"Whatever You Can Eat", why:"In these final days, eat what sounds good and gives you energy. Light and easily digestible is ideal. Labor and delivery require endurance — treat it like preparation for a physical event.", foods:["Light meals that sit easily on your stomach","Stay very well hydrated — labor requires serious hydration","Honey or light carbs for quick energy if needed","Avoid heavy or greasy food in case labor begins today","Whatever sounds good and stays down"] },
+    partner: ["Be present. Be calm. Be her anchor. This is your one job.","Know every detail of the delivery plan — expected and backup scenarios","Have everything for the hospital: snacks for you, phone chargers, your own bag, something meaningful to read","When she is in delivery, your presence is the most important thing in the room. Everything else can wait.","Thank God for these babies before they arrive. There will be much to be grateful for."],
+    obQuestions: ["Walk us through exactly what delivery day looks like hour by hour","What are the backup plans if things don't go as expected?","What should we know about the immediate postpartum period specifically for twins?","When should we follow up after discharge and what do we watch for at home?"],
+    prepNow: ["Everything is ready. Everything that matters is already done.","Write each baby a short letter — something to read to them someday about the day before you met","Pray together as a family of two, becoming a family of four","You were made for this."]
+  }
+};
+
+function getCoachData(week) {
+  const keys = Object.keys(COACH_WEEKS).map(Number).sort((a,b)=>a-b);
+  const nearest = keys.reduce((p,c) => Math.abs(c-week) < Math.abs(p-week) ? c : p);
+  return COACH_WEEKS[nearest];
+}
+
+function getWeekData(week) {
+  const keys = Object.keys(TWIN_WEEKS).map(Number).sort((a,b)=>a-b);
+  const nearest = keys.reduce((p,c) => Math.abs(c-week) < Math.abs(p-week) ? c : p);
+  return TWIN_WEEKS[nearest];
+}
+
+function formatDate(ts, includeTime=false) {
+  const opts = { month:'short', day:'numeric' };
+  if (includeTime) { opts.hour = 'numeric'; opts.minute = '2-digit'; }
+  return new Date(ts).toLocaleDateString('en-US', opts);
+}
+
+function calcDueDateFromWeek(week) {
+  const d = new Date();
+  d.setDate(d.getDate() + Math.max(0, 38 - week) * 7);
+  return d;
+}
+
+function generateReport(entries, week, days) {
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const recent = entries.filter(e => e.timestamp >= cutoff);
+  const dateStr = new Date().toLocaleDateString('en-US', {month:'long',day:'numeric',year:'numeric'});
+  const sevLabels = {1:'Mild',2:'Moderate',3:'Rough'};
+
+  // Group by symptom
+  const bySymptom = {};
+  recent.forEach(e => {
+    if (!bySymptom[e.symptomId]) bySymptom[e.symptomId] = {total:0,mild:0,moderate:0,rough:0,notes:[]};
+    bySymptom[e.symptomId].total++;
+    if (e.severity===1) bySymptom[e.symptomId].mild++;
+    if (e.severity===2) bySymptom[e.symptomId].moderate++;
+    if (e.severity===3) bySymptom[e.symptomId].rough++;
+    if (e.note) bySymptom[e.symptomId].notes.push({note:e.note, ts:e.timestamp, sev:e.severity});
+  });
+
+  const sorted = Object.entries(bySymptom).sort((a,b)=>b[1].total-a[1].total);
+  const maxCount = sorted[0]?.[1]?.total || 1;
+  const BAR = '█';
+  const EMPTY = '░';
+
+  let report = `MAMA'S JOURNAL — OB SYMPTOM REPORT\n`;
+  report += `${'═'.repeat(40)}\n`;
+  report += `Generated: ${dateStr}\n`;
+  report += `Pregnancy week: ${week} (twin gestation)\n`;
+  report += `Reporting period: Last ${days} days\n`;
+  report += `Total entries: ${recent.length}\n\n`;
+
+  if (sorted.length === 0) {
+    report += `No symptoms logged in the last ${days} days.\n`;
+  } else {
+    report += `SYMPTOM FREQUENCY\n`;
+    report += `${'─'.repeat(40)}\n`;
+    sorted.forEach(([id, data]) => {
+      const sym = SYMPTOMS.find(s=>s.id===id);
+      if (!sym) return;
+      const filled = Math.round((data.total/maxCount)*8);
+      const bar = BAR.repeat(filled) + EMPTY.repeat(8-filled);
+      const name = sym.label.padEnd(22,' ').substring(0,22);
+      report += `${name} ${bar}  ${data.total}x\n`;
+      report += `  Mild: ${data.mild}  Moderate: ${data.moderate}  Rough: ${data.rough}\n`;
+    });
+
+    const withNotes = recent.filter(e=>e.note).slice(0,12);
+    if (withNotes.length > 0) {
+      report += `\nRECENT NOTES\n`;
+      report += `${'─'.repeat(40)}\n`;
+      withNotes.forEach(e => {
+        const sym = SYMPTOMS.find(s=>s.id===e.symptomId);
+        if (!sym) return;
+        const sev = sevLabels[e.severity] || '';
+        report += `${formatDate(e.timestamp)} · ${sym.label} · ${sev}\n`;
+        report += `  "${e.note}"\n`;
+      });
+    }
+  }
+
+  report += `\n${'─'.repeat(40)}\n`;
+  report += `Tracked with Mama's Journal\n`;
+  report += `Twin pregnancy symptom tracker`;
+  return report;
+}
+
+// ─── COACH DATA ───────────────────────────────────────────────────────────
+
+const COACH_SECTIONS = [
+  {
+    id: 'understanding',
+    emoji: '🧬',
+    title: 'Understanding Your Twin Pregnancy',
+    color: '#9B8BB4',
+    intro: 'Twin pregnancies are genuinely different — not just "harder," but medically distinct in ways that shape your entire experience.',
+    items: [
+      { title: 'Identical vs. Fraternal', body: 'Fraternal (dizygotic) twins come from two separate eggs — they share about 50% of DNA, like any siblings. Identical (monozygotic) twins split from a single fertilized egg and share nearly all DNA. Fraternal twins are more common and always di-chorionic (separate placentas). Identical twins can be di-chorionic, mono-chorionic, or in rare cases mono-amniotic — which determines your monitoring intensity.' },
+      { title: 'Chorionicity: The Most Important Variable', body: 'Di-chorionic di-amniotic (DCDA) twins have two placentas and two sacs — the lowest-risk twin type, with monitoring every 4 weeks from 20 weeks on. Mono-chorionic di-amniotic (MCDA) twins share a placenta but have separate sacs — monitored every 2 weeks from 16 weeks due to Twin-to-Twin Transfusion Syndrome (TTTS) risk. Mono-chorionic mono-amniotic (MCMA) twins share everything and are the highest-risk, requiring hospitalization in the third trimester at most centers. Chorionicity is best determined by ultrasound before 14 weeks.' },
+      { title: 'Why Twins Are Monitored More Closely', body: 'With a single baby, the placenta has all its resources for one. With twins, the demands are doubled — and complications like growth restriction, preterm labor, preeclampsia, and gestational diabetes are all more common. More monitoring isn\'t something to fear; it\'s your safety net. Most twin pregnancies deliver healthy babies.' },
+      { title: 'Your Emotional Reality Is Valid', body: 'Shock, fear, excitement, and overwhelm are all completely normal responses to a twin diagnosis. Many twin mamas describe a grief period for the singleton pregnancy they expected before the joy fully settles in. Both things can be true at once. Give yourself permission to feel all of it.' },
+    ]
+  },
+  {
+    id: 'first-tri',
+    emoji: '🌱',
+    title: 'First Trimester (Weeks 4–13)',
+    color: '#7BA05B',
+    intro: 'Your body is doing something extraordinary — building two humans simultaneously from scratch. Everything may feel more intense than you expected.',
+    items: [
+      { title: 'Symptoms Are Amplified', body: 'With twins, your body produces significantly more hCG (the pregnancy hormone), which is why nausea, fatigue, breast tenderness, and food aversions often hit earlier and harder. This is not in your head — it is biology. The first trimester with twins can be genuinely brutal. Rest without guilt.' },
+      { title: 'Your First Ultrasound', body: 'Your first ultrasound — ideally between 6 and 10 weeks — will confirm both heartbeats and, critically, chorionicity. This single piece of information shapes your entire monitoring plan. If chorionicity is unclear after 14 weeks, it becomes much harder to determine, so timing matters.' },
+      { title: 'Nutrition Starts Now', body: 'With twins, your calorie needs are significantly higher — most guidelines suggest 2,700–3,500 calories per day depending on pre-pregnancy weight. Protein is especially critical (aim for 170–200g per day). Folic acid matters most in the first trimester for neural tube development in both babies. Take your prenatal consistently.' },
+      { title: 'Genetic Screening With Twins', body: 'First-trimester screening (nuchal translucency + blood work) works for twins but interpreting results is more complex, especially with di-chorionic twins where the blood markers reflect both babies. Cell-free DNA (NIPT) testing is available for twins but has slightly lower detection rates than for singletons. Discuss with your MFM or OB what screening they recommend for your specific twin type.' },
+      { title: 'Finding the Right Provider', body: 'Many twin pregnancies are co-managed by an OB and a Maternal-Fetal Medicine (MFM) specialist — sometimes called a perinatologist. If your twins are mono-chorionic, MFM involvement is strongly recommended. Ask your OB early whether they have experience managing twin pregnancies and what their twin delivery preference is (some OBs are less comfortable with vaginal twin deliveries).' },
+    ]
+  },
+  {
+    id: 'second-tri',
+    emoji: '🌿',
+    title: 'Second Trimester (Weeks 14–27)',
+    color: '#6A9E8F',
+    intro: 'The "golden trimester" — but with twins, it\'s shorter and busier than for singleton mamas. Use this energy window wisely.',
+    items: [
+      { title: 'The Golden Period (Is Shorter)', body: 'Many twin mamas do experience increased energy and reduced nausea in the second trimester — but the physical demands of carrying two accelerate faster. By week 20, your uterus is already the size of a full-term singleton belly. Make the most of weeks 14–22 while your energy holds.' },
+      { title: 'Your Monitoring Schedule', body: 'DCDA twins: growth ultrasound every 4 weeks, standard OB appointments. MCDA twins: growth ultrasound every 2 weeks from 16 weeks, watching closely for TTTS (one baby getting significantly more blood flow than the other). Signs of TTTS include sudden belly growth, one baby measuring much larger, or reduced fluid around one twin — call your OB immediately if you notice these.' },
+      { title: 'The Anatomy Scan', body: 'Twin anatomy scans take longer and require more skill than singleton scans — plan for 45–75 minutes. Both babies are checked individually for all organ systems, spine, limbs, and facial structure. Growth measurements will be compared between twins — some discordance is normal, but greater than 20% difference warrants closer monitoring. This is the appointment where you may find out genders if you choose.' },
+      { title: 'Glucose Tolerance Test', body: 'Gestational diabetes is significantly more common with twins, so your OB will screen you — usually at 24–28 weeks. GD with twins is very manageable when caught early, typically through diet modification and sometimes medication. Don\'t panic if you fail the initial screen — many people pass the follow-up three-hour test.' },
+      { title: 'Practical Preparation Window', body: 'The second trimester is your best window for physical preparation: set up the nursery, install car seats, research pediatricians who have NICU experience (just in case), take a hospital tour, and look into twin-specific birth classes. After week 28 or so, mobility and energy decrease significantly. Do the heavy lifting now — literally and figuratively.' },
+      { title: 'Preterm Labor Awareness Starts Here', body: 'The average twin pregnancy delivers at 36–37 weeks, but 60% of twins are born before 37 weeks. Knowing the signs of preterm labor is not pessimism — it\'s preparation. Signs include: regular contractions (even if mild or painless), pelvic pressure that comes and goes, low back pain that is new or rhythmic, watery or increased vaginal discharge, or just a strong feeling that something is different. Call your OB if any of these appear before 37 weeks.' },
+    ]
+  },
+  {
+    id: 'third-tri',
+    emoji: '🌸',
+    title: 'Third Trimester (Weeks 28–38)',
+    color: '#C8765A',
+    intro: 'The home stretch. Your body is remarkable — carrying two full human beings. Rest aggressively, monitor closely, and prepare your heart.',
+    items: [
+      { title: 'Full Term Means Something Different', body: '37 weeks is considered full term for singletons. For twins, 36 weeks is generally accepted as full term — most OBs recommend delivery by 38 weeks for DCDA twins and 36–37 weeks for MCDA twins. This isn\'t because twins are underdeveloped — it\'s because the placenta(s) work harder and the risk of stillbirth increases after 38 weeks for twins. Trust your OB\'s timing recommendation.' },
+      { title: 'Non-Stress Tests (NSTs)', body: 'Starting around 32–34 weeks, you\'ll likely have NSTs one to two times per week. This involves two fetal monitors on your belly — one for each baby — measuring their heart rate patterns for 20–40 minutes. A "reactive" NST means both babies showed the right patterns of acceleration. NSTs are painless and give your care team important real-time information. You can bring your phone, book, or a snack.' },
+      { title: 'Preterm Labor Signs — Know These', body: 'With twins, call L&D (not just your OB\'s office) if you have: 4 or more contractions in one hour before 36 weeks, even if they don\'t hurt; fluid leaking that is more than normal discharge; pelvic pressure that feels like babies are pushing down; or any concern that feels urgent. The rule with twin pregnancies is: call first, explain later. Your team would always rather hear from you.' },
+      { title: 'Preeclampsia Watch', body: 'Preeclampsia is two to three times more common with twins. Signs include: sudden severe headache that doesn\'t respond to Tylenol; vision changes (blurry, spots, or flashing lights); sudden swelling in your face or hands (not just ankles); pain in the upper right abdomen; or a feeling of significant illness. These are emergency symptoms — go to L&D, not urgent care. Preeclampsia is serious but very treatable when caught.' },
+      { title: 'Your Birth Plan', body: 'Birth plans for twins have more variables than singleton plans. Key questions to discuss with your OB: What is Baby A\'s position, and does that affect delivery options? Is vaginal delivery an option at your hospital for twins, and is your OB experienced in it? What happens if Baby A delivers vaginally but Baby B needs a C-section? If you\'re planning a C-section, what are the specifics? Write down your preferences but hold them loosely — twin births often adapt in real time.' },
+      { title: 'Rest Is Your Job Now', body: 'In the final weeks, your body is under significant strain. Pelvic girdle pain, breathlessness, back pain, and fatigue are not signs of weakness — they are signs that you are carrying two human beings. Cancel non-essential things without apology. Accept every offer of help. Sleep when you can. You are doing the hardest thing your body will ever do.' },
+    ]
+  },
+  {
+    id: 'birth',
+    emoji: '👶',
+    title: 'Birth & Delivery',
+    color: '#C8A44A',
+    intro: 'Twin deliveries have more variables — and more support in the room. Knowing what to expect makes the day feel less unknown.',
+    items: [
+      { title: 'Vaginal Delivery With Twins', body: 'Vaginal delivery is possible for twins when Baby A (the lower twin) is head-down. Many hospitals are comfortable with vaginal twin delivery when the OB is experienced. After Baby A is born, Baby B\'s position is assessed — most of the time Baby B also delivers vaginally, sometimes after being manually or externally repositioned. The time between Twin A and Twin B is usually minutes, but can be up to 30 minutes. Ask your OB specifically about their experience and comfort with twin vaginal deliveries.' },
+      { title: 'Cesarean Delivery', body: 'C-sections are more common with twins — roughly 60% of twin births in the U.S. are C-sections. If Baby A is breech, if there are complications, or if your OB is more comfortable with surgical delivery for twins, a planned C-section is scheduled typically around 37–38 weeks for DCDA twins. Recovery from a C-section while caring for two newborns is demanding — line up help for at least the first 4–6 weeks. You will not be able to lift anything heavier than each baby for several weeks.' },
+      { title: 'Who Will Be in the Room', body: 'Twin deliveries typically have a larger team than singleton births — your OB or MFM, a midwife or resident, a nurse for each baby, often a neonatologist or NICU team on standby, and an anesthesiologist. This can feel overwhelming in the moment but each person has a specific role. Deliveries often happen in an OR even when planned as vaginal, for rapid C-section capability if needed. Ask for a tour of the labor and delivery unit beforehand.' },
+      { title: 'NICU: Preparation Without Fear', body: 'About half of twins spend some time in the NICU — most often for prematurity-related reasons like breathing support, temperature regulation, or feeding help — not because of serious illness. A NICU stay does not mean something went wrong; it means your babies are getting exactly the support they need. If you can, tour the NICU before delivery so it feels familiar. Ask your hospital whether parents can stay at the bedside and what their kangaroo (skin-to-skin) care policies are for premature twins.' },
+      { title: 'Pain Management', body: 'An epidural is strongly encouraged for twin deliveries — not just for comfort, but because it allows rapid transition to a C-section if needed without general anesthesia. Most twin deliveries happen in or adjacent to an OR, and an epidural in place means you can stay awake if the birth plan changes. You can still have a birth plan, preferences for atmosphere, music, and immediate skin-to-skin — discuss what matters most to you with your team in advance.' },
+    ]
+  },
+  {
+    id: 'nutrition',
+    emoji: '🥗',
+    title: 'Nutrition & Body',
+    color: '#7BA05B',
+    intro: 'Feeding two babies from the inside is serious metabolic work. Your nutritional needs are significantly higher than a singleton pregnancy.',
+    items: [
+      { title: 'Calorie Targets', body: 'Most guidelines recommend 2,700–3,500 calories per day for twin pregnancies, compared to about 2,200–2,400 for singletons. This is a real difference — roughly 300–600 extra calories per day above a singleton pregnancy. In the first trimester when nausea is severe, focus on what you can keep down rather than hitting targets. As appetite returns, prioritize quality calories: protein, healthy fats, complex carbohydrates, and produce.' },
+      { title: 'Protein Is Critical', body: 'Research consistently links higher protein intake with better birth weights in twin pregnancies. Aim for 150–200g of protein per day — this sounds like a lot because it is. Practical sources: Greek yogurt (17g per cup), eggs (6g each), chicken breast (26g per 3oz), cottage cheese (14g per half cup), salmon (22g per 3oz), and legumes (15g per half cup cooked). Adding protein powder to smoothies is a reasonable tool when appetite is low.' },
+      { title: 'Iron Matters More', body: 'Twin pregnancies dramatically increase your blood volume, which means your iron needs are significantly higher. Many OBs recommend supplemental iron (30–60mg elemental iron daily) in addition to your prenatal. Low iron causes extreme fatigue that feels different from pregnancy fatigue — heavier, more cognitive. Have your hemoglobin checked at each trimester, or ask for it if your OB hasn\'t mentioned it.' },
+      { title: 'Calcium & Vitamin D', body: 'Both babies are rapidly mineralizing bones — pulling calcium from your stores. Aim for 1,500mg of calcium daily through food and supplementation. Dairy, fortified plant milks, leafy greens, almonds, and sardines are good sources. Vitamin D is critical for calcium absorption and immune function — most prenatals don\'t contain enough; ask your OB about supplementing to 2,000–4,000 IU daily.' },
+      { title: 'Hydration Is Non-Negotiable', body: 'Dehydration is a known trigger for uterine contractions — which means in a twin pregnancy it is more than just uncomfortable, it is a preterm labor risk. Aim for a minimum of 12 glasses (96oz) of water daily. Electrolyte drinks (low-sugar options like LMNT or Liquid IV) can help maintain levels, especially in warm weather or after exercise. If your urine is not pale yellow, you are not drinking enough.' },
+      { title: 'Weight Gain Guidelines', body: 'The Institute of Medicine recommends 37–54 lbs of total weight gain for twin pregnancies starting at a healthy weight (more for underweight, slightly less for overweight). A guideline breakdown: roughly 1 lb per week in the first trimester, then 1.5 lbs per week after that. Much of this is baby weight, placenta(s), amniotic fluid, and increased blood volume — not fat. Work with your OB on targets specific to your starting weight and pregnancy type.' },
+    ]
+  },
+  {
+    id: 'preparing',
+    emoji: '🛍️',
+    title: 'Preparing for Two',
+    color: '#5A8FA3',
+    intro: 'Getting ready for twins has a learning curve — there\'s a lot of conflicting advice out there. Here\'s what actually matters.',
+    items: [
+      { title: 'What You Actually Need (vs. What You Don\'t)', body: 'Two of everything sounds obvious but isn\'t always true. You do need: two car seats (non-negotiable), two sets of feeding supplies, two sleep spaces (they can room-share a crib early on, but check safe sleep guidelines). You do not need: two of everything for clothing (babies grow fast and newborn sizing is short-lived), two swings or bouncers immediately (buy one and see), or a twin-specific stroller before you know your lifestyle (test before buying). Resist buying everything before they arrive.' },
+      { title: 'Sleep Spaces and Safe Sleep', body: 'The AAP recommends separate sleep surfaces for twins, but many parents safely room-share a crib in the early weeks. The evidence on twin co-sleeping is still evolving — talk to your pediatrician. Bassinets next to your bed make the first weeks much easier for night feeds. A dedicated twin nursing pillow (like the Twin Z or My Brest Friend Twin) is genuinely useful whether you are nursing or bottle feeding.' },
+      { title: 'Feeding Decisions', body: 'Breastfeeding twins is possible and many mamas do it successfully — it typically requires more support, a good latch established for each baby individually, and often a lactation consultant who has twin experience. Tandem nursing (feeding both simultaneously) is a skill that takes weeks to develop. Formula supplementation and combination feeding are common with twins and absolutely valid. Make the decision that keeps you and your babies thriving, not the one that looks a certain way.' },
+      { title: 'Line Up Help Before Birth', body: 'This is the single most impactful thing you can do. In the first weeks with twins, two adults are the minimum and three is better. Be specific when people offer to help — "bring dinner Tuesday" is more useful than "let me know what you need." If budget allows, a postpartum doula or night nurse for even a few nights per week can be transformative for early twin parenting. Grandparents or trusted family staying for the first 2–4 weeks is not excessive — it is smart.' },
+      { title: 'Financial Preparation', body: 'Twins represent a significant financial step-up: doubled diapers, formula if used, doubled childcare costs, potential NICU bills, and the loss of some income during extended leave. Review your insurance coverage for NICU stays specifically (daily limits vary widely). If both parents work, price out twin infant care in your area early — waitlists are long and twin infant spots are rare. Government programs like WIC often cover formula for twins; don\'t overlook these if applicable.' },
+    ]
+  },
+  {
+    id: 'heart',
+    emoji: '💛',
+    title: 'You Are Enough',
+    color: '#C8A44A',
+    intro: 'A word for the twin mama who is wondering if she can do this.',
+    items: [
+      { title: 'Your Body Is Doing Something Extraordinary', body: 'There is no pregnancy more physically demanding than carrying multiples. The fact that you are doing this — that your body is building two hearts, two spines, two brains simultaneously — is not ordinary. It is remarkable. On the hard days when you feel like you\'re failing, remember that you are actually doing something most people will never do.' },
+      { title: 'Fear and Faith Can Coexist', body: 'Worrying about outcomes, monitoring, preterm labor, the NICU — these fears are natural and they don\'t mean you lack faith. Praying over your babies and still being scared is not contradiction; it\'s honesty. Bring both to God. Cast the anxiety on Him who cares for you, and then do the next thing. He knew these two babies before you did.' },
+      { title: 'It Is Okay to Grieve the Singleton Experience', body: 'Many twin mamas feel a quiet grief for the calm, low-risk, "normal" pregnancy they imagined. More appointments, more worry, more physical burden — this was not the plan. That grief is real and valid. You can acknowledge it without guilt. You are allowed to wish parts of this were easier while still being grateful for both babies.' },
+      { title: 'Community Matters', body: 'Find other twin mamas — in person or online. Organizations like Multiples of America, local Mothers of Multiples clubs, and online communities provide specific, practical, and emotionally resonant support that people without twins genuinely cannot offer. The women who have done this before you are generous with hard-won knowledge.' },
+      { title: 'You Will Rise to This', body: 'Every twin mama on the other side of birth says the same thing: "I didn\'t think I could do it, and then I did." Not perfectly, not without hard nights and harder days, but with more love than they thought was possible. Two babies born to a family ready to love them is not a burden — it is a gift, arriving in the most demanding packaging imaginable. You are going to be an incredible mother to both of them.' },
+    ]
+  },
+];
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────
+
+function App() {
+  const [tab, setTab]             = useState('week');
+  const [entries, setEntries]     = useState(() => { try { return JSON.parse(localStorage.getItem('mj-entries')||'[]'); } catch { return []; } });
+  const [week, setWeek]           = useState(() => parseInt(localStorage.getItem('mj-week')||'20'));
+  const [expandedTips, setExpTips]= useState(null);
+  const [logging, setLogging]     = useState(null);
+  const [severity, setSeverity]   = useState(null);
+  const [note, setNote]           = useState('');
+  const [reportDays, setRptDays]  = useState(14);
+  const [copied, setCopied]       = useState(false);
+  const [flash, setFlash]         = useState(null);
+  const [coachOpen, setCoachOpen] = useState(null);
+  const [coachItem, setCoachItem] = useState(null);
+  const [deferredPrompt, setDP]   = useState(null);
+  const [showInstall, setShowInst]= useState(false);
+  const [dueDate, setDueDate]     = useState(() => {
+    const saved = localStorage.getItem('mj-due-date');
+    if (saved) return new Date(saved);
+    const initWeek = parseInt(localStorage.getItem('mj-week') || '20');
+    const d = calcDueDateFromWeek(initWeek);
+    localStorage.setItem('mj-due-date', d.toISOString());
+    return d;
+  });
+
+  useEffect(() => { localStorage.setItem('mj-entries', JSON.stringify(entries)); }, [entries]);
+  useEffect(() => { localStorage.setItem('mj-week', week); }, [week]);
+
+  useEffect(() => {
+    const handler = e => { e.preventDefault(); setDP(e); setShowInst(true); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const sympCounts = {};
+  entries.forEach(e => { sympCounts[e.symptomId] = (sympCounts[e.symptomId]||0)+1; });
+
+  function saveLog() {
+    if (!severity || !logging) return;
+    const entry = { id:Date.now(), symptomId:logging.id, severity, note, timestamp:Date.now() };
+    setEntries(p => [entry,...p]);
+    setFlash(logging.id);
+    setLogging(null); setSeverity(null); setNote('');
+    setTimeout(()=>setFlash(null), 1200);
+  }
+
+  async function shareReport() {
+    const text = generateReport(entries, week, reportDays);
+    if (navigator.share) {
+      try { await navigator.share({ title:"OB Symptom Report — Mama's Journal", text }); return; } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true); setTimeout(()=>setCopied(false), 2800);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      setCopied(true); setTimeout(()=>setCopied(false), 2800);
+    }
+  }
+
+  function recalcDueDate() {
+    const d = calcDueDateFromWeek(week);
+    localStorage.setItem('mj-due-date', d.toISOString());
+    setDueDate(d);
+  }
+
+  async function installApp() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const result = await deferredPrompt.userChoice;
+    setDP(null); setShowInst(false);
+  }
+
+  const weekData = getWeekData(week);
+  const dueDateStr = dueDate.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  const weeksLeft = Math.max(0, Math.round((dueDate - new Date()) / (7*24*60*60*1000)));
+
+  const TABS = [
+    { id:'week',   label:'Week',    icon:'📅' },
+    { id:'log',    label:'Log',     icon:'✏️' },
+    { id:'tips',   label:'Tips',    icon:'💡' },
+    { id:'coach',  label:'Coach',   icon:'🌟' },
+    { id:'report', label:'Report',  icon:'📋' },
+  ];
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',height:'100dvh',maxWidth:480,margin:'0 auto',background:'var(--cream)'}}>
+
+      {/* HEADER */}
+      <div style={{background:'linear-gradient(160deg,#F9EEE4 0%,#EDD8C4 100%)',padding:'env(safe-area-inset-top,20px) 20px 14px',borderBottom:'1px solid var(--border)',flexShrink:0}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+          <div>
+            <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:26,fontWeight:600,color:'var(--dark)',lineHeight:1.1}}>
+              🌸 Mama's Journal
+            </div>
+            <div style={{fontSize:11.5,color:'var(--muted)',letterSpacing:'0.07em',textTransform:'uppercase',marginTop:2}}>Twin pregnancy tracker</div>
+          </div>
+          <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:4}}>
+            <div style={{background:'var(--terra)',color:'#fff',borderRadius:20,padding:'4px 12px',fontSize:12,fontWeight:500}}>
+              Week {week}
+            </div>
+            {showInstall && (
+              <button onClick={installApp} style={{fontSize:11,background:'none',border:'1px solid var(--border)',borderRadius:12,padding:'3px 8px',color:'var(--muted)',cursor:'pointer'}}>
+                ⬇ Install
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* TAB BAR */}
+      <div style={{display:'flex',background:'#fff',borderBottom:'1.5px solid var(--border)',flexShrink:0}}>
+        {TABS.map(t => (
+          <button key={t.id} className="tab" onClick={()=>setTab(t.id)}
+            style={{color: tab===t.id ? 'var(--terra)' : 'var(--muted)', borderBottom: tab===t.id ? '2px solid var(--terra)' : '2px solid transparent', paddingBottom:9}}>
+            <span style={{fontSize:16}}>{t.icon}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* CONTENT */}
+      <div style={{flex:1,overflowY:'auto',padding:'16px 14px 32px'}}>
+
+        {/* ── THIS WEEK TAB ── */}
+        {tab==='week' && (
+          <div>
+            {/* Week Selector */}
+            <div className="card" style={{marginBottom:12}}>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+                <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:22,fontWeight:600,color:'var(--dark)'}}>
+                  Week <span style={{color:'var(--terra)'}}>{week}</span>
+                  <span style={{fontSize:15,fontWeight:400,color:'var(--muted)'}}> of 40</span>
+                </div>
+                <div style={{display:'flex',gap:6}}>
+                  <button onClick={()=>setWeek(w=>Math.max(4,w-1))}
+                    style={{width:34,height:34,borderRadius:'50%',border:'1.5px solid var(--border)',background:'#fff',fontSize:18,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',color:'var(--dark)'}}>−</button>
+                  <button onClick={()=>setWeek(w=>Math.min(40,w+1))}
+                    style={{width:34,height:34,borderRadius:'50%',border:'1.5px solid var(--border)',background:'var(--terra)',fontSize:18,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff'}}>+</button>
+                </div>
+              </div>
+              <input type="range" min="4" max="40" value={week} onChange={e=>setWeek(parseInt(e.target.value))} style={{marginBottom:4}}/>
+              <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--muted)',marginTop:4}}>
+                <span>Week 4</span><span>Week 40</span>
+              </div>
+            </div>
+
+            {/* Baby Size */}
+            <div className="card" style={{marginBottom:12,background:'linear-gradient(135deg,#FDF8F3,#F9EEE4)'}}>
+              <div style={{display:'flex',alignItems:'center',gap:14}}>
+                <div style={{fontSize:48,flexShrink:0}}>{weekData.emoji}</div>
+                <div>
+                  <div style={{fontSize:12,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:4}}>Each baby is about the size of</div>
+                  <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:22,fontWeight:600,color:'var(--dark)'}}>{weekData.size}</div>
+                  <div style={{fontSize:13,color:'var(--muted)',marginTop:2}}>{weekData.inch}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Milestone */}
+            <div className="card" style={{marginBottom:12,borderColor: weekData.tag==='MILESTONE' ? 'var(--gold)':'var(--border)',background: weekData.tag==='MILESTONE'?'#FFFBF2':'#fff'}}>
+              <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}>
+                <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:18,fontWeight:600,color:'var(--dark)'}}>{weekData.title}</div>
+                {weekData.tag==='MILESTONE' && <span style={{fontSize:10,background:'var(--gold)',color:'#fff',borderRadius:10,padding:'2px 7px',letterSpacing:'0.08em'}}>MILESTONE</span>}
+                {weekData.tag==='APPOINTMENT' && <span style={{fontSize:10,background:'var(--sky)',color:'#fff',borderRadius:10,padding:'2px 7px',letterSpacing:'0.08em'}}>APPOINTMENT</span>}
+              </div>
+              <div style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.6}}>{weekData.desc}</div>
+            </div>
+
+            {/* Due Date */}
+            <div className="card" style={{marginBottom:12,display:'flex',gap:14,alignItems:'center'}}>
+              <div style={{fontSize:32}}>📅</div>
+              <div>
+                <div style={{fontSize:11.5,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:3}}>Estimated twin delivery</div>
+                <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:19,fontWeight:600,color:'var(--dark)'}}>{dueDateStr}</div>
+                <div style={{fontSize:12.5,color:'var(--muted)',marginTop:2}}>
+                  {weeksLeft > 0 ? `${weeksLeft} weeks away` : 'Around your delivery window now'}
+                  {' · '}
+                  <span onClick={recalcDueDate} style={{color:'var(--terra)',cursor:'pointer',textDecoration:'underline',textDecorationStyle:'dotted'}}>Recalculate</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Watch For */}
+            {weekData.watchFor?.filter(w=>w).length > 0 && (
+              <div className="card">
+                <div style={{fontSize:12,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:10}}>Watch for this week</div>
+                {weekData.watchFor.filter(w=>w).map((w,i)=>(
+                  <div key={i} style={{display:'flex',gap:10,padding:'7px 0',borderBottom: i<weekData.watchFor.filter(x=>x).length-1?'1px solid #F5F0EB':'none'}}>
+                    <span style={{color:'var(--terra)',marginTop:1,flexShrink:0}}>→</span>
+                    <span style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.5}}>{w}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── LOG TAB ── */}
+        {tab==='log' && (
+          <div>
+            <div style={{fontSize:12,color:'var(--muted)',marginBottom:12,letterSpacing:'0.02em'}}>Tap a symptom to log how you're feeling right now</div>
+            {SYMPTOMS.map(s => (
+              <div key={s.id} className={`card card-tap ${flash===s.id?'flash-pulse':''}`}
+                style={{marginBottom:9}} onClick={()=>{setLogging(s);setSeverity(null);setNote('');}}>
+                <div style={{display:'flex',alignItems:'center',gap:12}}>
+                  <span style={{fontSize:24,flexShrink:0}}>{s.emoji}</span>
+                  <div style={{flex:1}}>
+                    <div style={{fontSize:14.5,fontWeight:500,color:s.color}}>{s.label}</div>
+                    {sympCounts[s.id] && <div style={{fontSize:12,color:'var(--muted)',marginTop:2}}>Logged {sympCounts[s.id]}× total</div>}
+                  </div>
+                  <div style={{width:8,height:8,borderRadius:'50%',background:s.color,opacity:0.5,flexShrink:0}}/>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ── TIPS TAB ── */}
+        {tab==='tips' && (
+          <div>
+            <div style={{fontSize:12,color:'var(--muted)',marginBottom:12}}>Tap any symptom to see relief strategies</div>
+            {SYMPTOMS.map(s => (
+              <div key={s.id} style={{marginBottom:10}}>
+                <div className="card card-tap"
+                  style={{borderRadius: expandedTips===s.id?'16px 16px 0 0':'16px', borderBottom: expandedTips===s.id?'none':'1.5px solid var(--border)', marginBottom:0}}
+                  onClick={()=>setExpTips(p=>p===s.id?null:s.id)}>
+                  <div style={{display:'flex',alignItems:'center',gap:12}}>
+                    <span style={{fontSize:22}}>{s.emoji}</span>
+                    <div style={{flex:1,fontSize:14.5,fontWeight:500,color:s.color}}>{s.label}</div>
+                    <span style={{fontSize:18,color:'var(--muted)',transition:'transform 0.2s',display:'block',transform:expandedTips===s.id?'rotate(90deg)':'none'}}>›</span>
+                  </div>
+                </div>
+                {expandedTips===s.id && (
+                  <div style={{background:'#fff',border:'1.5px solid var(--border)',borderTop:'none',borderRadius:'0 0 16px 16px',padding:'4px 18px 14px'}}>
+                    {s.tips.map((tip,i)=>(
+                      <div key={i} className="tip-row">
+                        <span style={{color:s.color,fontWeight:600,flexShrink:0,marginTop:1}}>✦</span>
+                        <span>{tip}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+
+        {/* ── COACH TAB ── */}
+        {tab==='coach' && (
+          <div>
+            {(() => {
+              const cd = getCoachData(week);
+              const Section = ({emoji, title, color, children}) => (
+                <div className="card" style={{marginBottom:12}}>
+                  <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+                    <span style={{fontSize:20}}>{emoji}</span>
+                    <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:17,fontWeight:600,color: color||'var(--dark)'}}>{title}</div>
+                  </div>
+                  {children}
+                </div>
+              );
+              const BulletList = ({items, color}) => (
+                <div>{items.filter(Boolean).map((item,i)=>(
+                  <div key={i} style={{display:'flex',gap:10,padding:'7px 0',borderBottom:i<items.filter(Boolean).length-1?'1px solid #F5F0EB':'none'}}>
+                    <span style={{color: color||'var(--terra)',marginTop:1,flexShrink:0,fontSize:13}}>✦</span>
+                    <span style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.55}}>{item}</span>
+                  </div>
+                ))}</div>
+              );
+              return (
+                <>
+                  {/* Focus message */}
+                  <div style={{background:'linear-gradient(135deg,#FDF0E8,#FAE8D8)',border:'1.5px solid #E8C8A8',borderRadius:16,padding:'18px 18px',marginBottom:12,position:'relative',overflow:'hidden'}}>
+                    <div style={{position:'absolute',top:-8,right:-8,fontSize:60,opacity:0.08}}>🌟</div>
+                    <div style={{fontSize:11,color:'var(--terra)',textTransform:'uppercase',letterSpacing:'0.09em',marginBottom:8,fontWeight:500}}>Week {week} Focus</div>
+                    <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:19,color:'var(--dark)',lineHeight:1.45,fontStyle:'italic'}}>"{cd.focus}"</div>
+                  </div>
+
+                  {/* Babies */}
+                  <Section emoji="👶" title="Your Babies This Week" color="#9B8BB4">
+                    <p style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.65}}>{cd.babies}</p>
+                  </Section>
+
+                  {/* Body */}
+                  <Section emoji="🤰" title="Your Body This Week" color="#C8765A">
+                    <p style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.65}}>{cd.body}</p>
+                  </Section>
+
+                  {/* Nutrition */}
+                  <Section emoji="🥗" title="Nutrition Spotlight" color="#7BA05B">
+                    <div style={{background:'#F4F9F0',borderRadius:10,padding:'10px 12px',marginBottom:10}}>
+                      <div style={{fontSize:13,fontWeight:500,color:'var(--sage)',marginBottom:4}}>{cd.nutrition.spotlight}</div>
+                      <div style={{fontSize:13,color:'#5A4A3A',lineHeight:1.55}}>{cd.nutrition.why}</div>
+                    </div>
+                    <div style={{fontSize:12,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:8}}>Focus foods</div>
+                    {cd.nutrition.foods.map((food,i)=>(
+                      <div key={i} style={{display:'flex',gap:8,padding:'5px 0',borderBottom:i<cd.nutrition.foods.length-1?'1px solid #F5F0EB':'none'}}>
+                        <span style={{color:'var(--sage)',flexShrink:0,fontSize:13}}>→</span>
+                        <span style={{fontSize:13.5,color:'#5A4A3A'}}>{food}</span>
+                      </div>
+                    ))}
+                  </Section>
+
+                  {/* Partner Corner */}
+                  <div style={{background:'linear-gradient(135deg,#F0F4FA,#E8EEF8)',border:'1.5px solid #C8D4E8',borderRadius:16,padding:'16px 18px',marginBottom:12}}>
+                    <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+                      <span style={{fontSize:20}}>🤝</span>
+                      <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:17,fontWeight:600,color:'#3A4A6A'}}>Partner Corner</div>
+                      <div style={{fontSize:10,background:'#5A6FA3',color:'#fff',borderRadius:10,padding:'2px 7px',letterSpacing:'0.06em'}}>FOR YOU</div>
+                    </div>
+                    {cd.partner.filter(Boolean).map((item,i)=>(
+                      <div key={i} style={{display:'flex',gap:10,padding:'7px 0',borderBottom:i<cd.partner.filter(Boolean).length-1?'1px solid #D8E0EE':'none'}}>
+                        <span style={{color:'#5A6FA3',marginTop:1,flexShrink:0,fontSize:13}}>✦</span>
+                        <span style={{fontSize:13.5,color:'#3A4A5A',lineHeight:1.55}}>{item}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* OB Questions */}
+                  <Section emoji="🏥" title="Questions for Your OB" color="#5A8FA3">
+                    <BulletList items={cd.obQuestions} color="#5A8FA3"/>
+                  </Section>
+
+                  {/* Prepare Now */}
+                  <Section emoji="📋" title="Prepare This Week" color="#C8A44A">
+                    {cd.prepNow.filter(Boolean).map((item,i)=>(
+                      <div key={i} style={{display:'flex',gap:10,padding:'7px 0',borderBottom:i<cd.prepNow.filter(Boolean).length-1?'1px solid #F5F0EB':'none',alignItems:'flex-start'}}>
+                        <span style={{color:'var(--gold)',flexShrink:0,fontSize:14,marginTop:1}}>□</span>
+                        <span style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.55}}>{item}</span>
+                      </div>
+                    ))}
+                  </Section>
+
+                  {/* ── TWIN PREGNANCY GUIDE ── */}
+                  <div style={{marginTop:8}}>
+                    <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:12,marginTop:6}}>
+                      <div style={{flex:1,height:1,background:'var(--border)'}}/>
+                      <span style={{fontSize:11,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.09em',whiteSpace:'nowrap'}}>Twin Pregnancy Guide</span>
+                      <div style={{flex:1,height:1,background:'var(--border)'}}/>
+                    </div>
+                    <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:12,lineHeight:1.5}}>A complete guide to twin pregnancy — tap any section to explore.</div>
+                    {COACH_SECTIONS.map(section => (
+                      <div key={section.id} style={{marginBottom:10}}>
+                        {/* Section Header */}
+                        <div className="card card-tap"
+                          style={{borderRadius: coachOpen===section.id?'16px 16px 0 0':'16px', borderBottom: coachOpen===section.id?'none':'1.5px solid var(--border)', marginBottom:0}}
+                          onClick={()=>{setCoachOpen(p=>p===section.id?null:section.id); setCoachItem(null);}}>
+                          <div style={{display:'flex',alignItems:'center',gap:12}}>
+                            <span style={{fontSize:22,flexShrink:0}}>{section.emoji}</span>
+                            <div style={{flex:1}}>
+                              <div style={{fontSize:14.5,fontWeight:500,color:section.color}}>{section.title}</div>
+                              <div style={{fontSize:12,color:'var(--muted)',marginTop:2}}>{section.items.length} topics</div>
+                            </div>
+                            <span style={{fontSize:18,color:'var(--muted)',flexShrink:0,display:'block',transform:coachOpen===section.id?'rotate(90deg)':'none',transition:'transform 0.2s'}}>›</span>
+                          </div>
+                        </div>
+                        {/* Section Body */}
+                        {coachOpen===section.id && (
+                          <div style={{background:'#fff',border:'1.5px solid var(--border)',borderTop:'none',borderRadius:'0 0 16px 16px',overflow:'hidden'}}>
+                            {/* Section intro */}
+                            <div style={{padding:'12px 16px 10px',background:'#FAFAF8',borderBottom:'1px solid #F0E8DF'}}>
+                              <div style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.65,fontStyle:'italic'}}>{section.intro}</div>
+                            </div>
+                            {/* Topic items — nested accordion */}
+                            {section.items.map((item, i) => {
+                              const itemKey = `${section.id}-${i}`;
+                              const isOpen = coachItem === itemKey;
+                              const isLast = i === section.items.length - 1;
+                              return (
+                                <div key={i}>
+                                  <div
+                                    style={{padding:'12px 16px', borderBottom: (!isOpen && !isLast) ? '1px solid #F5F0EB' : 'none', cursor:'pointer', background: isOpen ? '#FAFAF8' : 'transparent', transition:'background 0.12s'}}
+                                    onClick={e=>{e.stopPropagation(); setCoachItem(p=>p===itemKey?null:itemKey);}}>
+                                    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
+                                      <div style={{fontSize:14,fontWeight:500,color: isOpen ? section.color : 'var(--dark)'}}>{item.title}</div>
+                                      <span style={{fontSize:16,color:'var(--muted)',flexShrink:0,transform:isOpen?'rotate(90deg)':'none',transition:'transform 0.18s'}}>›</span>
+                                    </div>
+                                  </div>
+                                  {isOpen && (
+                                    <div style={{padding:'2px 16px 14px',borderBottom: !isLast?'1px solid #F0E8DF':'none',background:'#FAFAF8'}}>
+                                      <p style={{fontSize:13.5,color:'#5A4A3A',lineHeight:1.7}}>{item.body}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ── REPORT TAB ── */}
+        {tab==='report' && (
+          <div>
+            {/* Date range selector */}
+            <div className="card" style={{marginBottom:12}}>
+              <div style={{fontSize:12,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:10}}>Report period</div>
+              <div style={{display:'flex',gap:8}}>
+                {[7,14,30].map(d=>(
+                  <button key={d} onClick={()=>setRptDays(d)}
+                    style={{flex:1,padding:'10px 4px',border:`1.5px solid ${reportDays===d?'var(--terra)':'var(--border)'}`,borderRadius:12,background:reportDays===d?'var(--terra)':'#fff',color:reportDays===d?'#fff':'var(--dark)',fontFamily:"'DM Sans',sans-serif",fontSize:13.5,cursor:'pointer',fontWeight:reportDays===d?500:400,transition:'all 0.15s'}}>
+                    {d} days
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Summary cards */}
+            {(() => {
+              const cutoff = Date.now() - reportDays*86400000;
+              const recent = entries.filter(e=>e.timestamp>=cutoff);
+              const bySymp = {};
+              recent.forEach(e=>{ bySymp[e.symptomId]=(bySymp[e.symptomId]||0)+1; });
+              const sorted = Object.entries(bySymp).sort((a,b)=>b[1]-a[1]);
+              const maxCount = sorted[0]?.[1] || 1;
+
+              return (
+                <>
+                  {recent.length === 0 ? (
+                    <div className="card" style={{textAlign:'center',padding:'40px 20px',marginBottom:12}}>
+                      <div style={{fontSize:40,marginBottom:12}}>📋</div>
+                      <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:20,color:'var(--dark)',marginBottom:8}}>No entries yet</div>
+                      <div style={{fontSize:13.5,color:'var(--muted)',lineHeight:1.6}}>Log some symptoms and they'll show up here as a report you can share with your OB.</div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="card" style={{marginBottom:12}}>
+                        <div style={{display:'flex',justifyContent:'space-between',marginBottom:12}}>
+                          <div style={{fontSize:12,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em'}}>Symptom frequency</div>
+                          <div style={{fontSize:12,color:'var(--muted)'}}>{recent.length} entries</div>
+                        </div>
+                        {sorted.map(([id, count])=>{
+                          const sym = SYMPTOMS.find(s=>s.id===id);
+                          if (!sym) return null;
+                          const pct = (count/maxCount)*100;
+                          return (
+                            <div key={id} style={{marginBottom:10}}>
+                              <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}>
+                                <span style={{fontSize:13.5,color:'var(--dark)'}}>{sym.emoji} {sym.label}</span>
+                                <span style={{fontSize:13,color:'var(--muted)',fontWeight:500}}>{count}×</span>
+                              </div>
+                              <div style={{height:6,background:'#F0E8DF',borderRadius:6,overflow:'hidden'}}>
+                                <div style={{height:'100%',width:`${pct}%`,background:sym.color,borderRadius:6,transition:'width 0.4s ease'}}/>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Recent entries with notes */}
+                      {recent.filter(e=>e.note).length > 0 && (
+                        <div className="card" style={{marginBottom:12}}>
+                          <div style={{fontSize:12,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:10}}>Recent notes</div>
+                          {recent.filter(e=>e.note).slice(0,8).map(e=>{
+                            const sym = SYMPTOMS.find(s=>s.id===e.symptomId);
+                            const sev = SEVERITIES.find(s=>s.value===e.severity);
+                            if (!sym) return null;
+                            return (
+                              <div key={e.id} style={{padding:'9px 0',borderBottom:'1px solid #F5F0EB'}}>
+                                <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:3}}>
+                                  <span>{sym.emoji}</span>
+                                  <span style={{fontSize:13,fontWeight:500,color:sym.color}}>{sym.label}</span>
+                                  <span style={{fontSize:11,color:'#fff',background:sev?.color,borderRadius:10,padding:'1px 7px'}}>{sev?.label}</span>
+                                  <span style={{fontSize:11,color:'var(--muted)',marginLeft:'auto'}}>{formatDate(e.timestamp)}</span>
+                                </div>
+                                <div style={{fontSize:13,color:'#5A4A3A',fontStyle:'italic',paddingLeft:28}}>"{e.note}"</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {/* Share button */}
+                  <button className="btn-primary"
+                    onClick={shareReport}
+                    style={{background: copied?'var(--sage)':'linear-gradient(135deg,var(--terra),#A85A3A)',color:'#fff',marginBottom:10}}>
+                    {copied ? '✓ Copied to clipboard!' : navigator.share ? '📤 Share Report with OB' : '📋 Copy Report for OB'}
+                  </button>
+
+                  {/* Report preview */}
+                  {recent.length > 0 && (
+                    <div>
+                      <div style={{fontSize:12,color:'var(--muted)',marginBottom:8}}>Report preview</div>
+                      <pre className="report-pre">{generateReport(entries, week, reportDays)}</pre>
+                    </div>
+                  )}
+
+                  {/* Clear */}
+                  {entries.length > 0 && (
+                    <div style={{textAlign:'center',marginTop:16}}>
+                      <span onClick={()=>{if(window.confirm('Clear all logged entries?'))setEntries([]);}}
+                        style={{fontSize:13,color:'var(--terra)',cursor:'pointer',opacity:0.7}}>
+                        Clear all history
+                      </span>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+      </div>
+
+      {/* LOG MODAL */}
+      {logging && (
+        <div className="modal-backdrop" onClick={()=>setLogging(null)}>
+          <div className="modal-sheet" onClick={e=>e.stopPropagation()}>
+            <div style={{textAlign:'center',marginBottom:20}}>
+              <div style={{fontSize:44,marginBottom:8}}>{logging.emoji}</div>
+              <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:22,fontWeight:600,color:'var(--dark)'}}>{logging.label}</div>
+              <div style={{fontSize:13,color:'var(--muted)',marginTop:4}}>How severe is it right now?</div>
+            </div>
+
+            <div style={{display:'flex',gap:10,marginBottom:14}}>
+              {SEVERITIES.map(s=>(
+                <button key={s.value} className="sev"
+                  onClick={()=>setSeverity(s.value)}
+                  style={{borderColor:s.color,background:severity===s.value?s.color:'transparent',color:severity===s.value?'#fff':s.color,fontWeight:severity===s.value?500:400}}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <textarea className="note-input" rows={2}
+              placeholder="Quick note (optional) — time of day, what triggered it, what helped..."
+              value={note} onChange={e=>setNote(e.target.value)} />
+
+            <button className="btn-primary" disabled={!severity} onClick={saveLog}
+              style={{background:'linear-gradient(135deg,var(--sage),#5A8040)',color:'#fff',marginTop:14}}>
+              Save Entry
+            </button>
+            <span onClick={()=>setLogging(null)} style={{display:'block',textAlign:'center',marginTop:12,fontSize:13,color:'var(--muted)',cursor:'pointer'}}>Cancel</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(r => console.log('SW registered:', r.scope))
+      .catch(e => console.log('SW registration failed:', e));
+  });
+}
+</script>
+</body>
+</html>
